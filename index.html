@@ -2,9 +2,10 @@
 <html lang="zh-CN" data-theme="light">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="description" content="Java 学习手册：从基础语法到实践应用，提供 Java 27 课程、代码示例、速查表和 IntelliJ IDEA 2026.3.1 操作指南。" />
   <meta name="color-scheme" content="light dark" />
+  <meta name="theme-color" content="#ffffff" />
   <title>Java 学习手册 · 课程、示例与速查</title>
 
   <!-- Material 3 字体 -->
@@ -18,11 +19,13 @@
       var savedTheme = JSON.parse(localStorage.getItem("java_theme"));
       document.documentElement.dataset.theme = savedTheme === "dark" || savedTheme === "light"
         ? savedTheme : (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+      document.querySelector('meta[name="theme-color"]').content = document.documentElement.dataset.theme === "dark" ? "#1b2230" : "#ffffff";
     } catch (e) {}
   </script>
   <link rel="stylesheet" href="assets/css/style.css" />
   <link rel="stylesheet" href="assets/css/cheatsheet.css" />
   <link rel="stylesheet" href="assets/css/theme-transition.css" />
+  <link rel="stylesheet" href="assets/css/browser-polish.css" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%230B6BCB' d='M12 2C8 2 6 4 6 7c0 1 0 2 .4 3L4 18c-.4 2 1 4 3 4h10c2 0 3.4-2 3-4l-2.4-8c.4-1 .4-2 .4-3 0-3-2-5-6-5Z'/%3E%3Ccircle cx='9' cy='9' r='1' fill='white'/%3E%3Ccircle cx='15' cy='9' r='1' fill='white'/%3E%3C/svg%3E" />
 </head>
 <body>
@@ -39,7 +42,7 @@
       </div>
     </div>
     <div class="top-app-bar__actions">
-      <button class="icon-button" id="searchButton" aria-label="搜索">
+      <button class="icon-button" id="searchButton" aria-label="搜索" aria-controls="searchDrawer" aria-expanded="false">
         <span class="icon" data-icon="search"></span>
       </button>
       <button class="icon-button" id="themeToggle" aria-label="切换亮色/暗色">
@@ -102,7 +105,7 @@
   <div class="scrim" id="scrim"></div>
 
   <!-- 主内容 -->
-  <main class="content" id="content">
+  <main class="content" id="content" tabindex="-1">
     <div class="view" id="view-home"></div>
     <div class="view" id="view-learn" hidden></div>
     <div class="view" id="view-codelib" hidden></div>
@@ -115,13 +118,14 @@
   </main>
 
   <!-- 搜索抽屉 -->
-  <div class="search-drawer" id="searchDrawer" hidden>
+  <div class="search-drawer" id="searchDrawer" role="dialog" aria-label="搜索学习手册" hidden>
     <div class="search-drawer__header">
       <span class="icon" data-icon="search"></span>
-      <input type="search" id="searchInput" placeholder="搜索课程、代码、术语……" autocomplete="off" />
+      <input type="search" id="searchInput" aria-label="搜索学习手册" placeholder="搜索课程、代码、术语……" autocomplete="off" />
       <button class="icon-button" id="searchClose" aria-label="关闭搜索"><span class="icon" data-icon="close"></span></button>
     </div>
     <div class="search-drawer__results" id="searchResults"></div>
+    <div class="visually-hidden" id="searchStatus" role="status" aria-live="polite"></div>
   </div>
 
   <!-- 提示条 -->

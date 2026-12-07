@@ -4,6 +4,11 @@ import { $, LS, prefersReducedMotion } from "./dom.js";
 /* ---------- 主题 ---------- */
 function applyTheme(t) {
   document.documentElement.setAttribute("data-theme", t);
+  $("meta[name=theme-color]").setAttribute("content", t === "dark" ? "#1b2230" : "#ffffff");
+  const button = $("#themeToggle");
+  const nextLabel = t === "dark" ? "切换到亮色主题" : "切换到暗色主题";
+  button.setAttribute("aria-label", nextLabel);
+  button.title = nextLabel;
   const ic = $("#themeToggle .icon");
   if (ic) { ic.dataset.icon = t === "dark" ? "sun" : "moon"; delete ic.dataset.painted; }
   LS.set("java_theme", t);
@@ -15,7 +20,7 @@ let themeRequest = 0;
 function initTheme() {
   const saved = LS.get("java_theme", null);
   const sysDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-  let requestedTheme = saved || (sysDark ? "dark" : "light");
+  let requestedTheme = saved === "dark" || saved === "light" ? saved : (sysDark ? "dark" : "light");
   applyTheme(requestedTheme);
   const root = document.documentElement;
   const button = $("#themeToggle");

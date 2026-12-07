@@ -263,3 +263,68 @@ test('课程进度持久化、各页面可导航，生成器选择与输入一�
   assert.deepEqual(app.errors, []);
   app.dom.window.close();
 });
+
+test('浏览器主题色、原生配色与主题按钮标签同步', async () => {
+  const app = await setup(true);
+  const { $ } = app;
+  assert.equal($('meta[name="theme-color"]').content, '#ffffff');
+  assert.equal($('#themeToggle').getAttribute('aria-label'), '切换到暗色主题');
+  $('#themeToggle').click();
+  assert.equal($('meta[name="theme-color"]').content, '#1b2230');
+  assert.equal($('#themeToggle').getAttribute('aria-label'), '切换到亮色主题');
+  $('#themeToggle').click();
+  assert.equal($('meta[name="theme-color"]').content, '#ffffff');
+  app.dom.window.close();
+});
+
+test('搜索面板提供焦点循环、状态播报和安全的快速重开', async () => {
+  const app = await setup();
+  const { window, $ } = app;
+  const key = (name, options = {}) => new window.KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true, ...options });
+  $('#searchButton').focus();
+  $('#searchButton').click();
+  assert.equal($('#searchButton').getAttribute('aria-expanded'), 'true');
+  await waitUntil(() => window.document.activeElement === $('#searchInput'));
+  $('#searchInput').value = '循环';
+  $('#searchInput').dispatchEvent(new window.Event('input', { bubbles: true }));
+  assert.match($('#searchStatus').textContent, /找到/);
+  assert.ok($('.search-result'));
+  $('#searchInput').dispatchEvent(key('Tab', { shiftKey: true }));
+  assert.equal(window.document.activeElement, [...window.document.querySelectorAll('.search-result')].at(-1));
+  window.document.activeElement.dispatchEvent(key('Tab'));
+  assert.equal(window.document.activeElement, $('#searchInput'));
+  $('#searchInput').dispatchEvent(key('Escape'));
+  assert.equal(window.document.activeElement, $('#searchButton'));
+  assert.equal($('#searchButton').getAttribute('aria-expanded'), 'false');
+  $('#searchButton').click();
+  await wait(260);
+  assert.equal($('#searchDrawer').hidden, false);
+  assert.equal($('#searchDrawer').inert, false);
+  assert.equal(window.document.activeElement, $('#searchInput'));
+  $('#searchInput').value = '不可能匹配的查询词abcxyz';
+  $('#searchInput').dispatchEvent(new window.Event('input', { bubbles: true }));
+  assert.match($('#searchStatus').textContent, /没有找到/);
+  assert.deepEqual(app.errors, []);
+  app.dom.window.close();
+});
+
+test('移动导航打开、焦点循环及关闭后恢复焦点', async () => {
+  const app = await setup();
+  const { window, $ } = app;
+  const trigger = $('#mobileMore');
+  trigger.focus(); trigger.click();
+  assert.equal(trigger.getAttribute('aria-expanded'), 'true');
+  assert.equal(window.document.activeElement, $('#navRail .nav-item'));
+  const keyboard = (key, options = {}) => new window.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...options });
+  window.document.activeElement.dispatchEvent(keyboard('Tab', { shiftKey: true }));
+  assert.equal(window.document.activeElement, [...window.document.querySelectorAll('#navRail .nav-item')].at(-1));
+  window.document.activeElement.dispatchEvent(keyboard('Escape'));
+  assert.equal(window.document.activeElement, trigger);
+  assert.equal(trigger.getAttribute('aria-expanded'), 'false');
+  trigger.click();
+  $('#navRail [data-view="learn"]').click();
+  assert.equal(window.document.activeElement, $('#content'));
+  assert.equal($('#view-learn').hidden, false);
+  assert.deepEqual(app.errors, []);
+  app.dom.window.close();
+});
