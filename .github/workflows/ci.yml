@@ -25,4 +25,13 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium firefox webkit
-      - run: npm run test:browser
+      - name: Run browser smoke tests
+        run: |
+          set +e
+          npm run test:browser > browser-smoke.log 2>&1
+          status=$?
+          cat browser-smoke.log
+          if [ "$status" -ne 0 ]; then
+            node -e "const s=require('fs').readFileSync('browser-smoke.log','utf8').slice(-3000); console.log('::error::'+s.replace(/%/g,'%25').replace(/\r/g,'%0D').replace(/\n/g,'%0A'));"
+          fi
+          exit "$status"

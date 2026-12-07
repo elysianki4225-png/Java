@@ -18,11 +18,36 @@ try {
         const page = await browser.newPage({ viewport, reducedMotion: 'reduce' });
         const errors = [];
         page.on('pageerror', error => errors.push(error.message));
+        await page.addInitScript(() => {
+          const NativeWorker = window.Worker; window.activeTestWorkers = 0;
+          window.Worker = class extends NativeWorker {
+            constructor(...args) { super(...args); window.activeTestWorkers++; this.testTerminated = false; }
+            terminate() { if (!this.testTerminated) { this.testTerminated = true; window.activeTestWorkers--; } return super.terminate(); }
+          };
+        });
         await page.goto(base, { waitUntil: 'networkidle' });
         await page.waitForSelector('#petCharacter');
         for (const view of ['home', 'learn', 'codelib', 'cheatsheet', 'translator', 'playground', 'roadmap', 'guides', 'about']) {
           await page.evaluate(view => document.querySelector(`#navRail [data-view="${view}"]`).click(), view);
           assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true, `${name} ${viewport.width} ${view} overflow`);
+        }
+        if (viewport.width === 1280) {
+          for (let i = 0; i < 3; i++) {
+            await page.evaluate(() => document.querySelector('#navRail [data-view="playground"]').click());
+            await page.waitForSelector('#editorMount .cm-editor');
+            await page.waitForFunction(() => !document.querySelector('#view-playground').classList.contains('workspace-busy'));
+            // 离开发生在预览保存、文件读取或动态加载的异步间隙。
+            await page.evaluate(() => { document.querySelector('#previewRun').click(); document.querySelector('#navRail [data-view="home"]').click(); });
+            await page.waitForFunction(() => document.querySelector('#view-playground').children.length === 0);
+          }
+          await page.evaluate(() => document.querySelector('#navRail [data-view="playground"]').click());
+          await page.waitForSelector('#editorMount .cm-editor');
+          await page.waitForFunction(() => !document.querySelector('#view-playground').classList.contains('workspace-busy'));
+          await page.evaluate(() => document.querySelector('#previewRun').click());
+          await page.waitForFunction(() => document.querySelector('#runStatus').textContent === '预览已更新', null, { timeout: 30000 });
+          assert.ok(await page.evaluate(() => window.activeTestWorkers > 0), '预览编译器启动 worker');
+          await page.evaluate(() => document.querySelector('#navRail [data-view="home"]').click());
+          await page.waitForFunction(() => document.querySelector('#view-playground').children.length === 0 && window.activeTestWorkers === 0, null, { timeout: 30000 });
         }
         assert.equal(await page.locator('#lettersTab').isVisible(), true, `${name} ${viewport.width} paper entry`);
         if (viewport.width > 860) {

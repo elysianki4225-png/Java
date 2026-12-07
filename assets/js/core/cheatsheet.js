@@ -60,7 +60,7 @@ function renderCheat({ CHEAT, CHEAT_DETAIL, label = "前端" }) {
   Icons.paint($("#view-cheatsheet"));
 
   // 单条展开才播放过渡；批量创建分帧完成，避免阻塞输入。
-  const detailAnimations = new WeakMap();
+  const detailAnimations = new WeakMap(), runningAnimations = new Set();
   let batchFrame = null;
   let pendingItems = new Set();
   function cancelBatch() {
@@ -84,6 +84,8 @@ function renderCheat({ CHEAT, CHEAT_DETAIL, label = "前端" }) {
   }
   const dispose = () => {
     cancelBatch();
+    for (const animation of runningAnimations) animation.cancel();
+    runningAnimations.clear();
     $("#view-cheatsheet").replaceChildren();
   };
   function setCheatOpen(item, open, animated = false) {
@@ -101,7 +103,7 @@ function renderCheat({ CHEAT, CHEAT_DETAIL, label = "前端" }) {
     const wasHidden = detail.hidden;
     const fromHeight = shouldAnimate && !wasHidden ? detail.getBoundingClientRect().height : 0;
     const fromOpacity = previous ? getComputedStyle(detail).opacity : (wasHidden ? 0 : 1);
-    if (previous) { previous.cancel(); detailAnimations.delete(detail); }
+    if (previous) { previous.cancel(); runningAnimations.delete(previous); detailAnimations.delete(detail); }
     head.setAttribute("aria-expanded", open ? "true" : "false");
     item.classList.toggle("open", open);
     if (!open && detail.contains(document.activeElement)) head.focus();
@@ -118,10 +120,10 @@ function renderCheat({ CHEAT, CHEAT_DETAIL, label = "前端" }) {
       { height: fromHeight + "px", opacity: fromOpacity },
       { height: targetHeight + "px", opacity: open ? 1 : 0 }
     ], { duration: open ? 200 : 150, easing: open ? "cubic-bezier(.2, .8, .2, 1)" : "cubic-bezier(.4, 0, 1, 1)", fill: "both" });
-    detailAnimations.set(detail, animation);
+    detailAnimations.set(detail, animation); runningAnimations.add(animation);
     animation.onfinish = () => {
       if (detailAnimations.get(detail) !== animation) return;
-      detailAnimations.delete(detail);
+      detailAnimations.delete(detail); runningAnimations.delete(animation);
       detail.hidden = !open;
       detail.style.overflow = "";
       animation.cancel();

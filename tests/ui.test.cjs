@@ -797,3 +797,42 @@ test('纸笺侧栏独立可开关，收起桌宠后从侧栏恢复，并支持�
   assert.equal(saved.$('#petCharacter').hidden, false);
   saved.window.close();
 });
+
+test('离开速查表时取消未完成的详情动画', async () => {
+  const animations = [];
+  const app = await setup(false, w => {
+    w.HTMLElement.prototype.animate = function () {
+      const animation = { canceled: false, onfinish: null, cancel() { this.canceled = true; } };
+      if (this.classList.contains('cheat-detail')) animations.push(animation);
+      return animation;
+    };
+  });
+  app.$('#navRail [data-view="cheatsheet"]').click();
+  app.$('.cheat-head').click();
+  assert.equal(animations.length, 1);
+  app.$('#navRail [data-view="home"]').click();
+  assert.equal(animations[0].canceled, true);
+  assert.equal(app.$('#view-cheatsheet').children.length, 0);
+  app.window.close();
+});
+
+test('练习场反复进入退出不累积全局监听', async () => {
+  let tracked;
+  const app = await setup(false, w => {
+    tracked = new Map();
+    for (const [target, type] of [[w.document, 'pointerdown'], [w, 'message'], [w, 'beforeunload']]) {
+      const listeners = new Set(); tracked.set(type, listeners);
+      const add = target.addEventListener, remove = target.removeEventListener;
+      target.addEventListener = function (name, listener, options) { if (name === type) listeners.add(listener); return add.call(this, name, listener, options); };
+      target.removeEventListener = function (name, listener, options) { if (name === type) listeners.delete(listener); return remove.call(this, name, listener, options); };
+    }
+  });
+  const baseline = [...tracked.values()].map(listeners => listeners.size);
+  for (let i = 0; i < 5; i++) {
+    app.$('#navRail [data-view="playground"]').click();
+    assert.deepEqual([...tracked.values()].map(listeners => listeners.size), baseline.map(size => size + 1));
+    app.$('#navRail [data-view="home"]').click();
+    assert.deepEqual([...tracked.values()].map(listeners => listeners.size), baseline);
+  }
+  app.window.close();
+});

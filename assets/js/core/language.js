@@ -15,9 +15,9 @@ function localize(value) { return taiwanTerms(convert(value)); }
 function applyAttribute(node, name, changed = false) {
   if (protectedNode(node)) return;
   let saved = attrs.get(node);
-  if (!saved) { saved = {}; attrs.set(node, saved); }
-  if (changed) delete saved[name];
+  if (changed && saved) delete saved[name];
   if (!node.hasAttribute(name)) return;
+  if (!saved) { saved = {}; attrs.set(node, saved); }
   if (!(name in saved)) saved[name] = node.getAttribute(name);
   const next = traditional ? localize(saved[name]) : saved[name];
   if (node.getAttribute(name) !== next) node.setAttribute(name, next);

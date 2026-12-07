@@ -2,7 +2,7 @@
 // rasterized once by WebGL, so there is no undeformed silhouette underneath.
 // The followers are small damped springs, not a full cloth simulation.
 export function createPetRig(canvas, image, canAnimate) {
-  let frame = 0, last = 0, renderer;
+  let frame = 0, last = 0, renderer, contextLost = false;
   const w = 600, h = 760, columns = 12, rows = 20;
   canvas.width = w; canvas.height = h;
   if (typeof window.WebGLRenderingContext === 'function') {
@@ -14,6 +14,18 @@ export function createPetRig(canvas, image, canAnimate) {
   if (!renderer) return { sync() {}, stop() {} };
   const smooth = t => { const x = Math.max(0, Math.min(1, t)); return x * x * (3 - 2 * x); };
   const body = { x: 0, v: 0 }, hair = { x: 0, v: 0 }, skirt = { x: 0, v: 0 };
+  // 网格拓扑与权重不会变化；复用顶点对象，避免每帧创建数百个短命对象。
+  const points = [], weights = [], columnWave = new Float64Array(columns + 1);
+  for (let row = 0; row <= rows; row++) {
+    const y = row / rows, neck = 1 - smooth((y - .35) / .23);
+    const hem = smooth((y - .50) / .16) * (1 - smooth((y - .86) / .12));
+    const anchor = 1 - smooth((y - .84) / .16);
+    for (let col = 0; col <= columns; col++) {
+      const x = col / columns, edge = Math.abs(x - .5) * 2;
+      points.push({ x: x * w, y: y * h });
+      weights.push({ x: x * w, y: y * h, col, neck, hem, anchor, edge, hairEdges: smooth((edge - .15) / .55) * neck });
+    }
+  }
   let previousX;
   function follow(state, target, stiffness, damping, dt) {
     state.v += (target - state.x) * stiffness * dt;
@@ -27,7 +39,7 @@ export function createPetRig(canvas, image, canAnimate) {
   }
   function draw(time) {
     frame = 0;
-    if (!canAnimate() || (image.complete && (!image.naturalWidth || !image.naturalHeight))) { stop(); return; }
+    if (contextLost || !canAnimate() || (image.complete && (!image.naturalWidth || !image.naturalHeight))) { stop(); return; }
     if (time - last >= 15 && image.complete && image.naturalWidth && image.naturalHeight) {
       const dt = last ? Math.min((time - last) / 1000, .04) : .016;
       last = time;
@@ -40,29 +52,26 @@ export function createPetRig(canvas, image, canAnimate) {
       follow(body, Math.sin(t * .9) * 4, 15, 6, dt);
       follow(hair, body.x * 2 + Math.sin(t * .7 + .8) * 5 - velocity, 8, 4.5, dt);
       follow(skirt, body.x * 2 + Math.sin(t * .75 - .7) * 10 - velocity * 1.4, 7, 4, dt);
-      const points = [];
-      for (let row = 0; row <= rows; row++) {
-        const y = row / rows, neck = 1 - smooth((y - .35) / .23);
-        const hem = smooth((y - .50) / .16) * (1 - smooth((y - .86) / .12));
-        const anchor = 1 - smooth((y - .84) / .16);
-        for (let col = 0; col <= columns; col++) {
-          const x = col / columns, edge = Math.abs(x - .5) * 2;
-          const hairEdges = smooth((edge - .15) / .55) * neck;
-          const dx = body.x * anchor * .5 + hair.x * hairEdges + skirt.x * hem * (.35 + edge);
-          const dy = Math.sin(t * 1.05 + x * 1.5) * hem * 1.6 + Math.sin(t * 1.15) * (1 - neck) * anchor;
-          points.push({ x: x * w + dx, y: y * h + dy });
-        }
+      for (let col = 0; col <= columns; col++) columnWave[col] = Math.sin(t * 1.05 + col / columns * 1.5);
+      const sway = Math.sin(t * 1.15);
+      for (let i = 0; i < points.length; i++) {
+        const p = points[i], v = weights[i];
+        p.x = v.x + (body.x * v.anchor * .5 + hair.x * v.hairEdges + skirt.x * v.hem * (.35 + v.edge));
+        p.y = v.y + (columnWave[v.col] * v.hem * 1.6 + sway * (1 - v.neck) * v.anchor);
       }
       try { renderer.draw(image, points); } catch { stop(); return; }
       canvas.hidden = false; canvas.parentElement.classList.add('has-rig');
     }
     frame = requestAnimationFrame(draw);
   }
-  function sync() { if (!canAnimate()) { stop(); return; } if (!frame) frame = requestAnimationFrame(draw); }
+  function sync() { if (contextLost || !canAnimate()) { stop(); return; } if (!frame) frame = requestAnimationFrame(draw); }
   image.addEventListener('load', sync);
   image.addEventListener('error', stop);
-  canvas.addEventListener?.('webglcontextlost', event => { event.preventDefault(); stop(); });
-  canvas.addEventListener?.('webglcontextrestored', () => { try { renderer = webglRenderer(canvas, w, h, columns, rows); sync(); } catch { stop(); } });
+  canvas.addEventListener?.('webglcontextlost', event => { event.preventDefault(); contextLost = true; stop(); });
+  canvas.addEventListener?.('webglcontextrestored', () => {
+    try { renderer = webglRenderer(canvas, w, h, columns, rows); contextLost = !renderer; if (renderer) sync(); else stop(); }
+    catch { contextLost = true; stop(); }
+  });
   return { sync, stop };
 }
 
@@ -71,14 +80,18 @@ function webglRenderer(canvas, w, h, columns, rows) {
   if (!gl) return null;
   const shader = (type, source) => {
     const value = gl.createShader(type); gl.shaderSource(value, source); gl.compileShader(value);
-    if (!gl.getShaderParameter(value, gl.COMPILE_STATUS)) throw new Error('Pet shader compilation failed');
+    if (!gl.getShaderParameter(value, gl.COMPILE_STATUS)) { gl.deleteShader(value); throw new Error('Pet shader compilation failed'); }
     return value;
   };
   const program = gl.createProgram();
-  gl.attachShader(program, shader(gl.VERTEX_SHADER, 'attribute vec2 position; attribute vec2 texcoord; varying vec2 uv; void main(){ gl_Position=vec4(position.x/300.0-1.0,1.0-position.y/380.0,0.0,1.0); uv=texcoord; }'));
-  gl.attachShader(program, shader(gl.FRAGMENT_SHADER, 'precision mediump float; varying vec2 uv; uniform sampler2D picture; void main(){ gl_FragColor=texture2D(picture,uv); }'));
-  gl.linkProgram(program);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error('Pet shader linking failed');
+  let vertexShader, fragmentShader;
+  try {
+    vertexShader = shader(gl.VERTEX_SHADER, 'attribute vec2 position; attribute vec2 texcoord; varying vec2 uv; void main(){ gl_Position=vec4(position.x/300.0-1.0,1.0-position.y/380.0,0.0,1.0); uv=texcoord; }');
+    fragmentShader = shader(gl.FRAGMENT_SHADER, 'precision mediump float; varying vec2 uv; uniform sampler2D picture; void main(){ gl_FragColor=texture2D(picture,uv); }');
+    gl.attachShader(program, vertexShader); gl.attachShader(program, fragmentShader); gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error('Pet shader linking failed');
+  } catch (error) { gl.deleteProgram(program); throw error; }
+  finally { if (vertexShader) gl.deleteShader(vertexShader); if (fragmentShader) gl.deleteShader(fragmentShader); }
   gl.useProgram(program);
   const positions = gl.createBuffer(), coords = gl.createBuffer(), indices = gl.createBuffer(), texture = gl.createTexture();
   const uv = [], faces = [];
@@ -90,6 +103,8 @@ function webglRenderer(canvas, w, h, columns, rows) {
   gl.bindBuffer(gl.ARRAY_BUFFER, coords); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(uv), gl.STATIC_DRAW);
   const texcoord = gl.getAttribLocation(program, 'texcoord'); gl.enableVertexAttribArray(texcoord); gl.vertexAttribPointer(texcoord, 2, gl.FLOAT, false, 0, 0);
   gl.bindBuffer(gl.ARRAY_BUFFER, positions);
+  const vertexData = new Float32Array((columns + 1) * (rows + 1) * 2);
+  gl.bufferData(gl.ARRAY_BUFFER, vertexData.byteLength, gl.DYNAMIC_DRAW);
   const position = gl.getAttribLocation(program, 'position'); gl.enableVertexAttribArray(position); gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indices); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(faces), gl.STATIC_DRAW);
   gl.bindTexture(gl.TEXTURE_2D, texture); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
@@ -99,7 +114,8 @@ function webglRenderer(canvas, w, h, columns, rows) {
   let source = '';
   return { draw(image, points) {
     if (source !== image.currentSrc) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image); source = image.currentSrc; }
-    gl.bindBuffer(gl.ARRAY_BUFFER, positions); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(points.flatMap(p => [p.x, p.y])), gl.DYNAMIC_DRAW);
+    for (let i = 0; i < points.length; i++) { vertexData[i * 2] = points[i].x; vertexData[i * 2 + 1] = points[i].y; }
+    gl.bindBuffer(gl.ARRAY_BUFFER, positions); gl.bufferSubData(gl.ARRAY_BUFFER, 0, vertexData);
     gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.drawElements(gl.TRIANGLES, faces.length, gl.UNSIGNED_SHORT, 0);
   } };
 }
