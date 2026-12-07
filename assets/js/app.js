@@ -111,6 +111,7 @@
     if (view === "cheatsheet") renderCheat();
     if (view === "translator") renderTranslator();
     if (view === "generator") renderGenerator();
+    if (view === "genius") renderGenius();
     if (view === "versions") renderVersions();
     if (view === "about") renderAbout();
   }
@@ -134,11 +135,11 @@
 
     $("#view-home").innerHTML =
       '<section class="hero">' +
-        '<div><h1>Java 小白的保姆级外挂</h1>' +
+        '<div><h1>走路java科技大挂</h1>' +
         '<p>从“什么是编程”到“虚拟线程”，一步一步陪你学完 Java。全程大白话、可复制、能在浏览器里直接跑，覆盖 Java 21 / 25 / 27。</p>' +
         '<div class="hero__cta">' +
           '<button class="filled-button" data-view="learn"><span class="icon" data-icon="book"></span>开始学习</button>' +
-          '<button class="tonal-button" data-view="generator"><span class="icon" data-icon="template"></span>代码模板生成</button>' +
+          '<button class="tonal-button" data-view="genius"><span class="icon" data-icon="brain"></span>傻瓜式生成代码</button>' +
         '</div></div>' +
         '<div class="hero__art">' + heroArt() + '</div>' +
       '</section>' +
@@ -149,6 +150,7 @@
         '<div class="card">' + checkin + '</div>' +
         '<div class="card"><div class="section-title" style="margin:0 0 8px"><span class="icon" data-icon="bolt"></span><h2 style="font-size:1.05rem;margin:0">快速工具</h2></div>' +
           '<div style="display:flex;flex-direction:column;gap:8px">' +
+          '<button class="chip-button" data-view="genius"><span class="icon" data-icon="brain"></span>傻瓜式生成代码</button>' +
           '<button class="chip-button" data-run-pg="1"><span class="icon" data-icon="play"></span>代码运行器</button>' +
           '<button class="chip-button" data-view="translator"><span class="icon" data-icon="translate"></span>报错翻译</button>' +
           '<button class="chip-button" data-view="codelib"><span class="icon" data-icon="code"></span>代码库</button>' +
@@ -504,9 +506,10 @@
     $("#view-about").innerHTML =
       '<div class="section-title"><span class="icon" data-icon="info"></span><h2>关于这个网站</h2></div>' +
       '<div class="card" style="margin-bottom:18px">' +
-        '<h3 style="margin-top:0">这是给“零基础小白”做的 Java 外挂</h3>' +
+        '<h3 style="margin-top:0">这是给“零基础小白”做的 Java 外挂：走路java科技大挂</h3>' +
         "<p>你不需要任何基础。这里把 Java 拆成 8 大阶段、" + TOTAL + " 节课，每节都是大白话 + 可复制代码 + 小测验。还有：</p>" +
         '<ul>' +
+        "<li><strong>傻瓜式生成器</strong>：用大白话描述你想干嘛（语法乱也没事），自动吐出能跑的 Java，还附大白话解释。</li>" +
         "<li><strong>代码库</strong>：复制即用的实战例子。</li>" +
         "<li><strong>速查表</strong>：写代码忘了怎么写，一查就有。</li>" +
         "<li><strong>报错翻译器</strong>：把红色报错粘进来，翻译成人话。</li>" +
@@ -533,6 +536,100 @@
       snack("学习进度已重置");
       renderAbout();
     });
+  }
+
+  /* ---------- 傻瓜式 Java 生成器（核心外挂） ---------- */
+  function cnToNum(s) {
+    const d = { 零: 0, 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 };
+    const u = { 十: 10, 百: 100, 千: 1000, 万: 10000 };
+    let total = 0, cur = 0, wan = 0;
+    for (const ch of s) {
+      if (d[ch] !== undefined) cur = d[ch];
+      else if (u[ch]) {
+        if (u[ch] === 10000) { wan = (total + cur) * 10000; total = 0; cur = 0; }
+        else { total += (cur === 0 ? 1 : cur) * u[ch]; cur = 0; }
+      }
+    }
+    return wan + total + cur;
+  }
+  function cnReplace(text) {
+    return text.replace(/[零一二两三四五六七八九十百千万]+/g, (m) => String(cnToNum(m)));
+  }
+  function extractNums(t) {
+    let start = 1, end = 10, count = 5, n = 10, score = 85, a = 5, b = 3, hasRange = false;
+    if (/九九|乘法表/.test(t)) n = 9;
+    let m = t.match(/(\d+)\s*(?:到|至|-|~)\s*(\d+)/);
+    if (m) { start = +m[1]; end = +m[2]; hasRange = true; }
+    else {
+      const m2 = t.match(/(\d+)\s*以内/);
+      if (m2) { start = 1; end = +m2[1]; hasRange = true; }
+    }
+    const mc = t.match(/(\d+)\s*(?:次|个|行|层|遍|项|条)/);
+    if (mc) count = +mc[1];
+    const mf = t.match(/前\s*(\d+)\s*个/);
+    if (mf) n = +mf[1];
+    const mg = t.match(/(\d+)\s*分/);
+    if (mg) score = +mg[1];
+    const all = (t.match(/\d+/g) || []).map(Number);
+    if (all.length >= 2 && !hasRange) { start = all[0]; end = all[1]; hasRange = true; }
+    if (all.length >= 1) n = all[0];
+    if (all.length >= 2) { a = all[0]; b = all[1]; }
+    return { start, end, count, n, score, a, b, hasRange };
+  }
+  function geniusParse(text) {
+    const t = cnReplace(text.toLowerCase());
+    const params = extractNums(t);
+    let best = null, bestScore = 0;
+    GENIUS.tasks.forEach((tk) => {
+      let s = 0;
+      tk.keys.forEach((k) => { if (t.includes(k.toLowerCase())) s++; });
+      if (s > bestScore) { bestScore = s; best = tk; }
+    });
+    if (!best) best = GENIUS.tasks[GENIUS.tasks.length - 1];
+    return { task: best, params };
+  }
+  function renderGenius() {
+    const ex = GENIUS.examples.map((e) =>
+      '<button class="chip-button genius-ex" data-prompt="' + esc(e) + '">' + esc(e) + "</button>").join("");
+    $("#view-genius").innerHTML =
+      '<div class="section-title"><span class="icon" data-icon="brain"></span><h2>傻瓜式 Java 生成器</h2></div>' +
+      '<div class="card" style="margin-bottom:18px">' +
+        '<p class="muted">用<strong>大白话</strong>告诉我你想让电脑干嘛。语法乱七八糟也没事——我只会抓<strong>关键词</strong>和<strong>数字</strong>，自动拼出能直接跑的 Java，并附大白话解释。例如：“打印 1 到 100 里所有的偶数”。</p>' +
+        '<div class="field"><label>你想让电脑做什么？（随便说，越口语越好）</label>' +
+          '<textarea id="geniusInput" rows="3" placeholder="例如：打印 1 到 100 里所有的偶数"></textarea></div>' +
+        '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px">' +
+          '<button class="filled-button" id="geniusBtn"><span class="icon" data-icon="sparkles"></span>一键生成代码</button>' +
+          '<button class="tonal-button" id="geniusClear"><span class="icon" data-icon="refresh"></span>清空</button>' +
+        '</div>' +
+        '<div class="filter-bar" style="margin-top:16px"><strong style="font-size:.85rem">或者直接点例子：</strong></div>' +
+        '<div class="filter-bar">' + ex + "</div>" +
+      "</div>" +
+      '<div id="geniusOut"></div>';
+    Icons.paint($("#view-genius"));
+    $("#geniusBtn").addEventListener("click", () => geniusGo($("#geniusInput").value));
+    $("#geniusClear").addEventListener("click", () => { $("#geniusInput").value = ""; $("#geniusOut").innerHTML = ""; });
+    $$(".genius-ex").forEach((b) => b.addEventListener("click", () => { $("#geniusInput").value = b.dataset.prompt; geniusGo(b.dataset.prompt); }));
+  }
+  function geniusGo(text) {
+    const out = $("#geniusOut");
+    if (!text || !text.trim()) { out.innerHTML = '<div class="callout callout--warn"><span class="icon" data-icon="warning"></span><div>先在上面写点什么，或者点下面的例子～</div></div>'; Icons.paint(out); return; }
+    const { task, params } = geniusParse(text);
+    const code = task.build(params);
+    const explain = task.explain(params);
+    const note = task.desc ? task.desc(params) : task.label;
+    out.innerHTML =
+      '<div class="callout callout--tip" style="margin-bottom:14px"><span class="icon" data-icon="bulb"></span>' +
+        '<div><strong>我听懂了：</strong>' + esc(note) + "。" +
+        (task.input ? '<br><span style="color:var(--md-sys-color-error)">注意：这个需要键盘输入，网页运行器会卡住，建议在你自己电脑上跑（复制代码即可）。</span>' : "") +
+        "</div></div>" +
+      codeBlock(code, "java", "生成的 Java（点右上角复制，或“去运行器运行”）") +
+      '<div class="card card--outlined" style="margin-top:14px"><h4 style="margin-top:0"><span class="icon" data-icon="info" style="vertical-align:-3px"></span>这段代码在干嘛（大白话）</h4>' +
+        '<p class="muted" style="margin:0">' + esc(explain) + "</p></div>" +
+      '<div style="display:flex;gap:10px;margin-top:12px"><button class="filled-button" id="geniusRun"><span class="icon" data-icon="play"></span>去运行器运行</button>' +
+        '<button class="tonal-button" id="geniusAgain"><span class="icon" data-icon="sparkles"></span>再生成一个</button></div>';
+    Icons.paint(out);
+    $("#geniusRun").addEventListener("click", () => runInPlayground(code));
+    $("#geniusAgain").addEventListener("click", () => { $("#geniusInput").focus(); });
   }
 
   /* ---------- 浏览器内运行 Java（CheerpJ） ---------- */

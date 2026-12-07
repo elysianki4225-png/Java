@@ -1268,3 +1268,342 @@ const ERRORS = [
     fix: '把永远执行不到的代码删掉或挪到 return 之前。'
   }
 ];
+
+
+/* =========================================================
+   傻瓜式 Java 生成器（走路java科技大挂 · 核心外挂）
+   用户用大白话描述需求（语法乱也没事），引擎只抓“关键词 + 数字”，
+   自动拼出能直接跑的 Java，并附大白话解释。
+   params: { start, end, count, n, score, a, b, hasRange }
+   ========================================================= */
+const GENIUS = {
+  examples: [
+    "打印 1 到 100 里所有的偶数",
+    "求 1 加到 100 的和",
+    "打印九九乘法表",
+    "算 5 的阶乘",
+    "打印 100 以内的质数",
+    "打印斐波那契前 10 个",
+    "根据分数评级",
+    "打印一个三角形星星",
+    "打印 2000 到 2025 的闰年",
+    "两个数的计算器"
+  ],
+  tasks: [
+    {
+      id: "even", label: "偶数打印", keys: ["偶数", "偶", "even"],
+      desc: (p) => `打印 ${p.start} 到 ${p.end} 里所有的偶数`,
+      build: (p) => `public class Main {
+    public static void main(String[] args) {
+        int start = ${p.start}, end = ${p.end};
+        System.out.println(start + " 到 " + end + " 里的偶数：");
+        for (int i = start; i <= end; i++) {
+            if (i % 2 == 0) {            // 能被 2 整除就是偶数
+                System.out.println(i);
+            }
+        }
+    }
+}`,
+      explain: (p) => `电脑从 ${p.start} 数到 ${p.end}，每遇到一个能被 2 整除的数（偶数）就打印出来。if (i % 2 == 0) 就是在判断“是不是偶数”。`
+    },
+    {
+      id: "odd", label: "奇数打印", keys: ["奇数", "奇", "odd"],
+      desc: (p) => `打印 ${p.start} 到 ${p.end} 里所有的奇数`,
+      build: (p) => `public class Main {
+    public static void main(String[] args) {
+        int start = ${p.start}, end = ${p.end};
+        System.out.println(start + " 到 " + end + " 里的奇数：");
+        for (int i = start; i <= end; i++) {
+            if (i % 2 != 0) {            // 除以 2 有余数就是奇数
+                System.out.println(i);
+            }
+        }
+    }
+}`,
+      explain: (p) => `和偶数相反，if (i % 2 != 0) 表示“不能被 2 整除”，那就是奇数。`
+    },
+    {
+      id: "sum", label: "累加求和", keys: ["求和", "和", "累加", "总和", "相加", "sum"],
+      desc: (p) => `求 ${p.start} 加到 ${p.end} 的和`,
+      build: (p) => `public class Main {
+    public static void main(String[] args) {
+        int start = ${p.start}, end = ${p.end};
+        int sum = 0;
+        for (int i = start; i <= end; i++) {
+            sum = sum + i;          // 把每个数累加到 sum
+        }
+        System.out.println(start + " 加到 " + end + " 的和 = " + sum);
+    }
+}`,
+      explain: (p) => `用一个变量 sum 当“累加器”，循环里不断把数字加进去，最后打印总数。`
+    },
+    {
+      id: "table", label: "乘法表", keys: ["乘法表", "九九", "乘法", "table", "口诀"],
+      desc: (p) => `打印 ${p.n} x ${p.n} 乘法表`,
+      build: (p) => `public class Main {
+    public static void main(String[] args) {
+        int n = ${p.n};
+        for (int i = 1; i <= n; i++) {        // 第 i 行
+            for (int j = 1; j <= i; j++) {    // 第 j 列
+                System.out.print(j + "x" + i + "=" + (i * j) + "  ");
+            }
+            System.out.println();             // 换行
+        }
+    }
+}`,
+      explain: (p) => `两层循环：外层控制行，内层控制每行打印几项，j x i 就是乘法口诀。`
+    },
+    {
+      id: "factorial", label: "阶乘", keys: ["阶乘", "factorial", "阶层"],
+      desc: (p) => `算 ${p.n} 的阶乘`,
+      build: (p) => `public class Main {
+    public static void main(String[] args) {
+        int n = ${p.n};
+        int result = 1;
+        for (int i = 1; i <= n; i++) {
+            result = result * i;     // 不断乘起来：1×2×3×...×n
+        }
+        System.out.println(n + "! = " + result);
+    }
+}`,
+      explain: (p) => `阶乘就是 1×2×…×n，用一个循环把数字依次乘进 result 里。`
+    },
+    {
+      id: "prime", label: "质数/素数", keys: ["质数", "素数", "素", "prime"],
+      desc: (p) => `打印 ${p.start} 到 ${p.end} 里的质数`,
+      build: (p) => `public class Main {
+    public static void main(String[] args) {
+        int start = ${p.start}, end = ${p.end};
+        System.out.println(start + " 到 " + end + " 里的质数：");
+        for (int i = start; i <= end; i++) {
+            boolean isPrime = true;
+            for (int j = 2; j * j <= i; j++) {
+                if (i % j == 0) { isPrime = false; break; }
+            }
+            if (i > 1 && isPrime) System.out.println(i);
+        }
+    }
+}`,
+      explain: (p) => `质数 = 只能被 1 和自身整除的数。对每个数，试着用 2 到 √i 去整除，除得尽就不是质数。`
+    },
+    {
+      id: "fib", label: "斐波那契", keys: ["斐波", "fib", "兔子"],
+      desc: (p) => `打印斐波那契前 ${p.n} 个`,
+      build: (p) => `public class Main {
+    public static void main(String[] args) {
+        int n = ${p.n};
+        int a = 0, b = 1;
+        System.out.println("斐波那契前 " + n + " 个：");
+        System.out.println(a);
+        if (n > 1) System.out.println(b);
+        for (int i = 2; i < n; i++) {
+            int c = a + b;     // 每一项 = 前两项之和
+            System.out.println(c);
+            a = b; b = c;
+        }
+    }
+}`,
+      explain: (p) => `斐波那契数列从 0、1 开始，后面每一项都等于前两项相加。`
+    },
+    {
+      id: "grade", label: "成绩评级", keys: ["成绩", "分数", "评级", "及格", "grade"],
+      desc: (p) => `根据分数 ${p.score} 评级`,
+      build: (p) => `public class Main {
+    public static void main(String[] args) {
+        int score = ${p.score};
+        System.out.println("你的分数是 " + score);
+        if (score >= 90) {
+            System.out.println("优秀");
+        } else if (score >= 75) {
+            System.out.println("良好");
+        } else if (score >= 60) {
+            System.out.println("及格");
+        } else {
+            System.out.println("不及格，加油！");
+        }
+    }
+}`,
+      explain: (p) => `用 if / else if 一层层判断分数落在哪个区间，输出对应等级。`
+    },
+    {
+      id: "greeting", label: "问候", keys: ["问候", "你好", "名字", "打招呼", "hello", "问好"],
+      desc: () => `打印一句问候语`,
+      build: (p) => `public class Main {
+    public static void main(String[] args) {
+        String name = "小明";                 // 先写死一个名字
+        System.out.println("你好，" + name + "！欢迎开挂学 Java");
+
+        // 想让电脑问你名字再问候？在本地这样写：
+        // Scanner sc = new Scanner(System.in);
+        // System.out.print("你叫什么？");
+        // name = sc.next();
+        // System.out.println("你好，" + name + "！");
+    }
+}`,
+      explain: () => `把名字存进变量 name，再把它拼进打印语句里。注释里还写了怎么改成“让用户输入名字”。`
+    },
+    {
+      id: "pattern", label: "图形/星星", keys: ["三角形", "金字塔", "星星", "菱形", "图案", "图形", "心形"],
+      desc: (p) => `打印一个 ${p.n} 行的三角形`,
+      build: (p) => `public class Main {
+    public static void main(String[] args) {
+        int rows = ${p.n};
+        for (int i = 1; i <= rows; i++) {
+            for (int s = 0; s < rows - i; s++) System.out.print(" "); // 左边空格
+            for (int s = 0; s < 2 * i - 1; s++) System.out.print("*"); // 星星
+            System.out.println();
+        }
+    }
+}`,
+      explain: (p) => `用两层循环：外层管行数，内层先打空格再打星星，每行星星比上一行多两个，就构成三角形。`
+    },
+    {
+      id: "leap", label: "闰年", keys: ["闰年", "闰"],
+      desc: (p) => `打印 ${p.start} 到 ${p.end} 的闰年`,
+      build: (p) => `public class Main {
+    public static void main(String[] args) {
+        int start = ${p.start}, end = ${p.end};
+        System.out.println(start + " 到 " + end + " 的闰年：");
+        for (int y = start; y <= end; y++) {
+            // 能被4整除且不能被100整除，或能被400整除
+            if ((y % 4 == 0 && y % 100 != 0) || y % 400 == 0) {
+                System.out.println(y);
+            }
+        }
+    }
+}`,
+      explain: (p) => `闰年的规则：能被 4 整除但不能被 100 整除，或者能被 400 整除。`
+    },
+    {
+      id: "maxmin", label: "最大/最小", keys: ["最大", "最小", "max", "min"],
+      desc: (p) => `比较 ${p.a} 和 ${p.b} 的大小`,
+      build: (p) => `public class Main {
+    public static void main(String[] args) {
+        int a = ${p.a}, b = ${p.b};
+        int max = (a > b) ? a : b;     // 三目运算符：谁大取谁
+        int min = (a < b) ? a : b;
+        System.out.println("最大=" + max);
+        System.out.println("最小=" + min);
+    }
+}`,
+      explain: (p) => `用“三目运算符” (条件 ? 值1 : 值2) 一行就能选出大/小的那个。`
+    },
+    {
+      id: "calculator", label: "计算器", keys: ["计算器", "计算", "加减乘除", "calc"],
+      input: true,
+      desc: (p) => `计算 ${p.a} 和 ${p.b} 的加减乘除`,
+      build: (p) => `public class Main {
+    public static void main(String[] args) {
+        int a = ${p.a}, b = ${p.b};   // 例子：a=${p.a}, b=${p.b}
+        System.out.println("和=" + (a + b));
+        System.out.println("差=" + (a - b));
+        System.out.println("积=" + (a * b));
+        System.out.println("商=" + (a / b));
+
+        // 想让用户输入？在本地用 Scanner：
+        // Scanner sc = new Scanner(System.in);
+        // a = sc.nextInt(); b = sc.nextInt();
+    }
+}`,
+      explain: (p) => `把两个数字做四则运算并打印。注释里写了怎么改成“让用户输入”。`
+    },
+    {
+      id: "guess", label: "猜数字", keys: ["猜数", "猜数字", "猜"],
+      input: true,
+      desc: () => `来一局猜数字小游戏`,
+      build: (p) => `import java.util.Random;
+import java.util.Scanner;
+
+public class Main {
+    public static void main(String[] args) {
+        int target = new Random().nextInt(100) + 1;   // 电脑随机想一个 1~100 的数
+        Scanner sc = new Scanner(System.in);
+        System.out.println("猜一个 1 到 100 的数：");
+        while (true) {
+            int guess = sc.nextInt();
+            if (guess > target) System.out.println("大了");
+            else if (guess < target) System.out.println("小了");
+            else { System.out.println("猜对了！"); break; }
+        }
+        sc.close();
+    }
+}`,
+      explain: () => `电脑想一个数，你一直猜，它提示“大了/小了”，猜中才结束。需要键盘输入。`
+    },
+    {
+      id: "arraydemo", label: "数组/列表", keys: ["数组", "列表", "集合", "存数", "array", "list"],
+      desc: () => `演示数组（列表）的遍历与求和`,
+      build: (p) => `import java.util.ArrayList;
+
+public class Main {
+    public static void main(String[] args) {
+        ArrayList<Integer> list = new ArrayList<>();
+        list.add(3); list.add(7); list.add(2); list.add(9); list.add(1);
+        int sum = 0;
+        for (int x : list) {            // 挨个拿出来
+            System.out.println(x);
+            sum += x;
+        }
+        System.out.println("总和=" + sum);
+    }
+}`,
+      explain: () => `用 ArrayList 装几个数，再用“增强 for”挨个打印并累加。`
+    },
+    {
+      id: "classdemo", label: "类与对象", keys: ["类", "对象", "学生", "猫", "狗", "人", "封装", "class"],
+      desc: () => `用“类与对象”写一个小例子`,
+      build: (p) => `class Student {
+    private String name;
+    private int score;
+    Student(String n, int s) { name = n; score = s; }   // 构造方法
+    void show() { System.out.println(name + " 考了 " + score + " 分"); }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        Student st = new Student("小明", 95);  // 造一个学生对象
+        st.show();
+    }
+}`,
+      explain: () => `把“学生”抽象成一个类，里面有名字和分数，再用 new 造出一个具体学生并打印。`
+    },
+    {
+      id: "filedemo", label: "文件读写", keys: ["文件", "读写", "保存", "file"],
+      desc: () => `写一句话到文件再读出来`,
+      build: (p) => `import java.nio.file.*;
+
+public class Main {
+    public static void main(String[] args) throws Exception {
+        Files.writeString(Path.of("note.txt"), "走路java科技大挂，牛逼！");
+        String content = Files.readString(Path.of("note.txt"));
+        System.out.println("文件内容：" + content);
+    }
+}`,
+      explain: () => `一行写出、一行读入。在网页运行器里文件存在“虚拟磁盘”，刷新可能清空，仅用于体验。`
+    },
+    {
+      id: "print", label: "打印/输出", keys: ["打印", "输出", "显示", "print", "你好世界"],
+      desc: (p) => p.hasRange ? `打印 ${p.start} 到 ${p.end} 的所有数字` : `打印问候并打招呼`,
+      build: (p) => p.hasRange
+        ? `public class Main {
+    public static void main(String[] args) {
+        int start = ${p.start}, end = ${p.end};
+        for (int i = start; i <= end; i++) {
+            System.out.println(i);
+        }
+    }
+}`
+        : `public class Main {
+    public static void main(String[] args) {
+        System.out.println("你好，世界！我是走路java科技大挂");
+        for (int i = 1; i <= ${p.count}; i++) {
+            System.out.println("第 " + i + " 次打招呼");
+        }
+    }
+}`,
+      explain: (p) => p.hasRange
+        ? `用一个 for 循环把 ${p.start} 到 ${p.end} 的数字挨个打印出来。`
+        : `先打印一句问候，再用循环重复打招呼几次。`
+    }
+  ]
+};
