@@ -61,7 +61,7 @@ import { renderPlayground, disposePlayground } from "./core/playground.js";
   let disposeCheatView = null;
   function showView(view, options = {}) {
     if (disposeCheatView) { disposeCheatView(); disposeCheatView = null; }
-    if (state.view === "playground") disposePlayground();
+    if (state.view === "playground" && !disposePlayground()) return;
     state.view = view;
     ["home", "learn", "codelib", "cheatsheet", "translator", "playground", "roadmap", "about"].forEach((v) => {
       $("#view-" + v).hidden = v !== view;
@@ -307,7 +307,7 @@ import { renderPlayground, disposePlayground } from "./core/playground.js";
       '<div class="section-title"><span class="icon" data-icon="info"></span><h2>关于前端学习手册</h2></div>' +
       '<div class="card card--outlined"><h3>从零开始，逐步实践</h3><p>这里有 ' + STAGES.length + ' 个阶段、' + TOTAL + ' 节课程，覆盖网页结构、样式、交互与进阶工程实践。每课包含概念、例子、拆解、练习与小测验。</p>' +
       '<p>学习进度、打卡和主题保存在当前浏览器，不会自动同步。前端进度与之前的网站学习记录分开保存。</p>' +
-      '<p>练习场适合受信任的短代码；框架、TypeScript、网络接口和多文件项目需要在自己的开发环境运行。</p>' +
+      '<p>练习场适合受信任的短代码，支持 TypeScript 的语法转换，但不做类型检查；框架、网络接口和多文件项目需要在自己的开发环境运行。</p>' +
       '<button class="outlined-button" id="resetProgress">重置前端学习进度</button></div>';
     Icons.paint($("#view-about"));
     $("#resetProgress").addEventListener("click", () => {

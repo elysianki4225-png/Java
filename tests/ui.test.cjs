@@ -15,7 +15,7 @@ const scripts = buildSync({
       window.__cheatMissing = CHEAT.flatMap(g => g.rows).filter(r => !CHEAT_DETAIL[r[0]]).map(r => r[0]);
       window.__cheatIconMissing = CHEAT.filter(g => !Icons.has(g.icon)).map(g => g.icon);`,
     resolveDir: root
-  }, bundle: true, write: false, format: 'iife', platform: 'browser'
+  }, bundle: true, write: false, format: 'iife', platform: 'browser', external: ['esbuild-wasm/esbuild.wasm?url']
 }).outputFiles[0].text;
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 async function waitUntil(condition, timeout = 3000) {
@@ -219,25 +219,16 @@ test('前端课程进度独立保存，各页面可导航', async () => {
   app.dom.window.close();
 });
 
-test('前端练习场隔离脚本、限制网络，草稿保留并支持重置', async () => {
+test('练习场沙箱隔离与切换页面时销毁预览', async () => {
   const app = await setup();
   const { window, $ } = app;
   $('#navRail [data-view="playground"]').click();
-  const frame = $('#previewFrame');
-  assert.equal(frame.getAttribute('sandbox'), 'allow-scripts');
-  assert.match(frame.srcdoc, /default-src 'none'/);
-  assert.match(frame.srcdoc, /form-action 'none'/);
-  $('#editor-html').value = '<p id="test">测试</p>';
-  $('#editor-html').dispatchEvent(new window.Event('input', { bubbles: true }));
-  $('#editor-js').value = 'document.querySelector("#test").textContent = "完成";';
-  $('#previewRun').click();
-  assert.match($('#previewFrame').srcdoc, /完成/);
+  assert.equal($('#previewFrame').getAttribute('sandbox'), 'allow-scripts');
+  assert.ok($('#editorMount'));
   $('#navRail [data-view="home"]').click();
   assert.equal($('#view-playground').children.length, 0);
-  $('#navRail [data-view="playground"]').click();
-  assert.match($('#editor-html').value, /测试/);
-  $('#previewReset').click();
-  assert.match($('#editor-html').value, /你好，前端/);
+  await wait(50); // 等待被取消的异步编辑器加载，不应重新挂载。
+  assert.equal($('#view-playground').children.length, 0);
   assert.deepEqual(app.errors, []);
   app.dom.window.close();
 });

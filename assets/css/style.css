@@ -1,3 +1,6 @@
+@import '@fontsource-variable/noto-sans-sc';
+@import '@fontsource-variable/roboto-mono';
+
 /* =========================================================
    前端学习手册 · Material 3 主题样式
    亮色 / 暗色双主题 · 全 SVG 图标 · 响应式
@@ -50,8 +53,8 @@
   --md-sys-elevation-3: 0 4px 8px 3px rgba(0,0,0,.15), 0 1px 3px 0 rgba(0,0,0,.3);
   --code-bg: #f7f8fb;
   --code-text: #1a1c1e;
-  --font-sans: "Roboto", "Noto Sans SC", system-ui, sans-serif;
-  --font-mono: "Roboto Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --font-sans: "Noto Sans SC Variable", system-ui, sans-serif;
+  --font-mono: "Roboto Mono Variable", ui-monospace, "SFMono-Regular", Menlo, "Noto Sans SC Variable", monospace;
 }
 
 /* ---------- 主题变量：暗色 ---------- */
@@ -533,7 +536,7 @@ button:disabled { cursor: not-allowed; opacity: .7; }
 .hero__foot { display: flex; flex-wrap: wrap; gap: 8px 19px; margin-top: 27px; color: inherit; font-size: .72rem; font-weight: 600; opacity: .65; }
 .hero__foot span::before { content: '✓'; margin-right: 5px; }
 .hero__visual { position: relative; max-width: 420px; width: 100%; justify-self: end; }
-.hero-code { transform: rotate(2deg); border: 1px solid rgba(255,255,255,.13); border-radius: 16px; background: #222d46; color: #dce5f8; box-shadow: 0 20px 48px rgba(34, 49, 86, .23); overflow: hidden; }
+.hero-code { transform: none; border: 1px solid rgba(255,255,255,.13); border-radius: 16px; background: #222d46; color: #dce5f8; box-shadow: 0 20px 48px rgba(34, 49, 86, .23); overflow: hidden; }
 .hero-code__top { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 14px 17px; border-bottom: 1px solid #3a4760; color: #a9b6cd; font-size: .65rem; }
 .code-dots { display: flex; gap: 5px; }.code-dots i { width: 7px; height: 7px; border-radius: 50%; background: #7386a5; }.code-dots i:first-child { background: #ed9a96; }.code-dots i:nth-child(2) { background: #e8c782; }.code-dots i:nth-child(3) { background: #85c9b2; }
 .hero-code__body { display: grid; grid-template-columns: 25px 1fr; gap: 10px 6px; padding: 23px 20px; font-family: var(--font-mono); font-size: clamp(.66rem, 1.1vw, .83rem); white-space: nowrap; }
@@ -676,7 +679,7 @@ body {
 .search-result { transition: background-color 180ms var(--motion-standard), transform 180ms var(--motion-expressive); }
 @media (hover: hover) and (pointer: fine) {
   .nav-rail .nav-item:hover .icon { transform: translateX(2px); }
-  .hero-code:hover { transform: rotate(0) translateY(-3px); box-shadow: 0 32px 64px rgba(37, 54, 93, .25), 0 10px 22px rgba(37, 54, 93, .13); }
+  .hero-code:hover { box-shadow: 0 32px 64px rgba(37, 54, 93, .25), 0 10px 22px rgba(37, 54, 93, .13); }
   .tool-card:hover, .stage-card:hover { transform: translateY(-4px); box-shadow: var(--surface-shadow-hover); }
   .tool-card:hover .tool-card__icon { transform: translateY(-2px); }
   .tool-card:hover .tool-card__arrow, .stage-card:hover > .icon { transform: translateX(3px); color: var(--md-sys-color-primary); }
