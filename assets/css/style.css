@@ -747,3 +747,65 @@ body {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* ---------- 快速、可察觉的交互反馈 ---------- */
+:root {
+  --motion-quick: 160ms;
+  --motion-responsive: 220ms;
+  --motion-out: cubic-bezier(.16, 1, .3, 1);
+}
+/* 视图进入交给 JS 按导航触发；内容立即可用，不等待动画。 */
+.view { animation: none; }
+.hero__visual { animation: hero-enter 320ms var(--motion-out) both; }
+.hero-note { animation: note-enter 300ms 40ms var(--motion-out) both; }
+.hero-code { transition-duration: 240ms; }
+.motion-pressable { position: relative; overflow: hidden; isolation: isolate; }
+.press-wave {
+  position: absolute;
+  z-index: 2;
+  display: block;
+  border-radius: 50%;
+  pointer-events: none;
+  background: currentColor;
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(.04);
+  animation: press-wave 340ms cubic-bezier(.16, 1, .3, 1) forwards;
+}
+@keyframes press-wave {
+  0% { opacity: .24; transform: translate(-50%, -50%) scale(.04); }
+  45% { opacity: .16; }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1); }
+}
+.filled-button:active, .tonal-button:active, .outlined-button:active, .chip-button:active, .icon-button:active, .copy-btn:active, .nav-item:active, .tool-card:active, .stage-card:active, .quiz__opt:active {
+  transform: scale(.96);
+  transition-duration: 80ms;
+}
+.filled-button, .tonal-button, .outlined-button, .chip-button, .icon-button, .copy-btn, .nav-item, .tool-card, .stage-card, .quiz__opt {
+  transition-timing-function: var(--motion-out);
+}
+.nav-rail .nav-item--active .icon, .bottom-nav .nav-item--active .icon { animation: nav-icon-arrive 240ms var(--motion-out); }
+@keyframes nav-icon-arrive { from { transform: scale(.78); opacity: .65; } to { transform: scale(1); opacity: 1; } }
+.nav-rail .nav-item--active::before { animation: nav-marker-arrive 220ms var(--motion-out); transform-origin: center; }
+@keyframes nav-marker-arrive { from { transform: scaleY(.35); opacity: .3; } to { transform: scaleY(1); opacity: 1; } }
+.cheat-head { transition: background-color var(--motion-quick) var(--motion-out), color var(--motion-quick) var(--motion-out); }
+.cheat-head:active { background: var(--md-sys-color-primary-container); }
+.cheat-arrow { transition: transform var(--motion-responsive) var(--motion-out), color var(--motion-quick) var(--motion-out); }
+.quiz__opt.correct, .quiz__opt.wrong { animation: answer-feedback 260ms var(--motion-out); }
+@keyframes answer-feedback { 0% { transform: scale(.98); } 55% { transform: scale(1.01); } 100% { transform: scale(1); } }
+.search-drawer { transition: transform var(--motion-responsive) var(--motion-out); }
+.scrim { transition: opacity var(--motion-responsive) var(--motion-out); }
+.snackbar { transition: opacity 200ms var(--motion-out), transform 200ms var(--motion-out); }
+@media (max-width: 860px) { .nav-rail { transition: transform var(--motion-responsive) var(--motion-out); } }
+@media (hover: hover) and (pointer: fine) {
+  .tool-card:hover, .stage-card:hover { transform: translateY(-5px); }
+  .tool-card:hover .tool-card__icon { transform: translateY(-3px) scale(1.06); }
+  .tool-card:hover .tool-card__arrow, .stage-card:hover > .icon { transform: translateX(5px); }
+  .tool-card:active, .stage-card:active { transform: translateY(-2px) scale(.97); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .filled-button:active, .tonal-button:active, .outlined-button:active, .chip-button:active, .icon-button:active, .copy-btn:active, .nav-item:active, .tool-card:active, .stage-card:active, .quiz__opt:active,
+  .tool-card:hover, .stage-card:hover, .tool-card:hover .tool-card__icon, .tool-card:hover .tool-card__arrow, .stage-card:hover > .icon, .nav-rail .nav-item:hover .icon { transform: none !important; }
+}
