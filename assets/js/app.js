@@ -12,7 +12,7 @@
   /* ---------- 小工具 ---------- */
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
-  const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 
   const LS = {
     get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
@@ -80,7 +80,7 @@
   function applyTheme(t) {
     document.documentElement.setAttribute("data-theme", t);
     const ic = $("#themeToggle .icon");
-    if (ic) ic.dataset.icon = t === "dark" ? "sun" : "moon";
+    if (ic) { ic.dataset.icon = t === "dark" ? "sun" : "moon"; delete ic.dataset.painted; }
     LS.set("java_theme", t);
     Icons.paint($("#themeToggle"));
   }
@@ -96,7 +96,11 @@
 
   /* ---------- 导航 ---------- */
   function setActiveNav(view) {
-    $$(".nav-item").forEach((b) => b.classList.toggle("nav-item--active", b.dataset.view === view));
+    $$(".nav-item[data-view]").forEach((b) => {
+      const active = b.dataset.view === view;
+      b.classList.toggle("nav-item--active", active);
+      if (active) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+    });
   }
   function showView(view) {
     state.view = view;
@@ -118,51 +122,38 @@
 
   /* ---------- 首页 ---------- */
   function renderHome() {
-    const done = learned.size;
-    const pct = TOTAL ? done / TOTAL : 0;
-    const ring = '<svg class="progress-ring" viewBox="0 0 68 68" style="--p:' + pct.toFixed(3) + '">' +
-      '<circle class="track" cx="34" cy="34" r="30"></circle><circle class="bar" cx="34" cy="34" r="30"></circle></svg>';
-
-    const stagesHtml = STAGES.map((s) => {
+    const done = ALL_LESSONS.filter((lesson) => learned.has(lesson.id)).length;
+    const pct = TOTAL ? Math.round(done / TOTAL * 100) : 0;
+    const stagesHtml = STAGES.map((s, i) => {
       const sd = s.lessons.filter((l) => learned.has(l.id)).length;
-      return '<button class="card card--clickable stage-card" data-view="learn" style="display:flex;gap:14px;align-items:center;text-align:left;width:100%">' +
-        '<span class="stage-icon" data-icon="' + s.icon + '"></span>' +
-        '<span style="flex:1"><strong>' + esc(s.title) + '</strong><br><span class="muted" style="font-size:.82rem">' + sd + " / " + s.lessons.length + " 课已学</span></span>" +
-        '<span class="icon lesson-row__go" data-icon="chevronRight"></span></button>';
+      return '<button class="stage-card" data-stage="' + esc(s.id) + '">' +
+        '<span class="stage-number">' + String(i).padStart(2, "0") + '</span>' +
+        '<span class="stage-card__body"><strong>' + esc(s.title) + '</strong><small>' + sd + ' / ' + s.lessons.length + ' 课已完成</small></span>' +
+        '<span class="icon" data-icon="chevronRight"></span></button>';
     }).join("");
-
-    const checkin = renderCheckinCard();
+    const tools = [
+      ["cheatsheet", "layers", "速查表", "语法忘了？点开就能查"],
+      ["codelib", "code", "代码库", "照着例子，动手练习"],
+      ["translator", "translate", "报错翻译", "把报错换成容易懂的话"],
+      ["genius", "brain", "傻瓜生成", "用大白话生成代码"]
+    ].map((tool) => '<button class="tool-card" data-view="' + tool[0] + '"><span class="tool-card__icon icon" data-icon="' + tool[1] + '"></span><span><strong>' + tool[2] + '</strong><small>' + tool[3] + '</small></span><span class="tool-card__arrow icon" data-icon="chevronRight"></span></button>').join("");
 
     $("#view-home").innerHTML =
+      '<div class="home-intro"><span class="eyebrow"><span class="status-dot"></span> 你的 Java 学习工作台</span><span class="home-intro__meta">JAVA 27 <span> / </span> IDEA 2026.3.1</span></div>' +
       '<section class="hero">' +
-        '<div><h1>走路java科技大挂</h1>' +
-        '<p><strong>专为27岁零基础、IntelliJ IDEA 2026.3.1、Java 27主流</strong>做的保姆级外挂：每个英文词都翻译、每行代码都拆解、拼句子公式+照抄模板，复制到IDEA改改数字就能跑。从“什么是编程”到“虚拟线程”，一步一步陪你学完。</p>' +
-        '<div class="hero__cta">' +
-          '<button class="filled-button" data-view="learn"><span class="icon" data-icon="book"></span>从阶段零开始（保姆开局）</button>' +
-          '<button class="tonal-button" data-view="genius"><span class="icon" data-icon="brain"></span>傻瓜式生成代码</button>' +
-        '</div>' +
-        '<p style="margin-top:12px;font-size:.85rem;opacity:.9">工具：IntelliJ IDEA 2026.3.1 · JDK：Java 27（2026年9月正式版）· 每天1小时，3-4个月入门</p>' +
-        '</div>' +
-        '<div class="hero__art">' + heroArt() + '</div>' +
+        '<div class="hero__content"><span class="hero__eyebrow">从零开始 · 一步一步来</span><h1>学 Java，<br><em>从看懂第一行开始。</em></h1>' +
+        '<p>不用着急，也不需要基础。跟着课程学、照着例子练，遇到不懂的地方随时查。</p>' +
+        '<div class="hero__cta"><button class="filled-button" data-view="learn"><span class="icon" data-icon="book"></span>开始学习 <span class="icon" data-icon="chevronRight"></span></button>' +
+        '<button class="hero-link" data-view="cheatsheet">先看看速查表 <span aria-hidden="true">↗</span></button></div>' +
+        '<div class="hero__foot"><span>零基础友好</span><span>逐行讲解</span><span>随学随查</span></div></div>' +
+        '<div class="hero__visual" aria-hidden="true"><div class="hero-code"><div class="hero-code__top"><span class="code-dots"><i></i><i></i><i></i></span><span>第一行 Java</span><span>MAIN.JAVA</span></div><div class="hero-code__body"><span class="line-num">01</span><span><b>void</b> main() {</span><span class="line-num">02</span><span>&nbsp;&nbsp;IO.println(<i>"你好，世界！"</i>);</span><span class="line-num">03</span><span>}</span></div><div class="hero-code__result"><span>运行结果</span><strong>你好，世界！</strong></div></div><div class="hero-note"><span class="icon" data-icon="sparkles"></span><span><strong>从这里出发</strong><small>每一小步都算数</small></span></div></div>' +
       '</section>' +
-
-      '<section class="grid grid-3" style="margin-bottom:24px">' +
-        '<div class="card" style="display:flex;gap:16px;align-items:center">' + ring +
-          '<div><strong style="font-size:1.1rem">' + done + ' / ' + TOTAL + '</strong><br><span class="muted">已完成课程</span></div></div>' +
-        '<div class="card">' + checkin + '</div>' +
-        '<div class="card"><div class="section-title" style="margin:0 0 8px"><span class="icon" data-icon="bolt"></span><h2 style="font-size:1.05rem;margin:0">快速工具</h2></div>' +
-          '<div style="display:flex;flex-direction:column;gap:8px">' +
-          '<button class="chip-button" data-view="genius"><span class="icon" data-icon="brain"></span>傻瓜式生成代码</button>' +
-          '<button class="chip-button" data-run-pg="1"><span class="icon" data-icon="play"></span>代码运行器</button>' +
-          '<button class="chip-button" data-view="translator"><span class="icon" data-icon="translate"></span>报错翻译</button>' +
-          '<button class="chip-button" data-view="codelib"><span class="icon" data-icon="code"></span>代码库</button>' +
-          '<button class="chip-button" data-view="cheatsheet"><span class="icon" data-icon="layers"></span>速查表</button>' +
-          '</div></div>' +
-      '</section>' +
-
-      '<div class="section-title"><span class="icon" data-icon="school"></span><h2>学习路线</h2></div>' +
-      '<div class="grid grid-2">' + stagesHtml + '</div>';
-
+      '<div class="home-section-heading"><div><span class="eyebrow">YOUR PROGRESS</span><h2>你的学习进度</h2></div><span class="section-hint">进度保存在当前浏览器</span></div>' +
+      '<section class="home-progress"><div class="progress-summary"><div class="progress-summary__top"><div><span class="progress-label">课程完成情况</span><div class="progress-count">' + done + '<span> / ' + TOTAL + ' 课</span></div></div><span class="progress-percent">' + pct + '%</span></div><div class="progress-track" role="progressbar" aria-label="课程完成进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><span style="width:' + pct + '%"></span></div><p>每学完一课，记得点击“我学会啦”。</p></div><div class="checkin-panel">' + renderCheckinCard() + '</div></section>' +
+      '<div class="home-section-heading"><div><span class="eyebrow">QUICK ACCESS</span><h2>常用工具</h2></div><button class="text-action" data-run-pg="1">打开代码运行器 <span aria-hidden="true">↗</span></button></div>' +
+      '<section class="tools-grid" aria-label="常用工具">' + tools + '</section>' +
+      '<div class="home-section-heading"><div><span class="eyebrow">LEARNING PATH</span><h2>学习路线</h2></div><button class="text-action" data-view="learn">查看全部课程 <span aria-hidden="true">→</span></button></div>' +
+      '<p class="home-section-description">从阶段零开始，按照自己的节奏，慢慢往前走。</p><section class="stages-grid" aria-label="学习路线">' + stagesHtml + '</section>';
     Icons.paint($("#view-home"));
   }
 
@@ -210,13 +201,13 @@
     const stagesHtml = STAGES.map((s) => {
       const rows = s.lessons.map((l) => {
         const done = learned.has(l.id);
-        return '<div class="lesson-row ' + (done ? "done" : "") + '" data-lesson="' + s.id + "::" + l.id + '">' +
+        return '<div role="button" tabindex="0" class="lesson-row ' + (done ? "done" : "") + '" data-lesson="' + s.id + "::" + l.id + '">' +
           '<span class="lesson-row__check"><span class="icon" data-icon="check"></span></span>' +
           '<span class="lesson-row__body"><div class="lesson-row__title">' + esc(l.title) + "</div>" +
           '<div class="lesson-row__meta"><span class="tag">' + esc(l.level) + "</span><span><span class=\"icon\" data-icon=\"clock\" style=\"width:13px;height:13px;vertical-align:-2px\"></span> " + esc(l.duration) + "</span></div></span>" +
           '<span class="icon lesson-row__go" data-icon="chevronRight"></span></div>';
       }).join("");
-      return '<div class="stage-block" style="margin-bottom:24px">' +
+      return '<div class="stage-block" id="stage-' + esc(s.id) + '" style="margin-bottom:24px">' +
         '<div class="stage-head"><span class="stage-icon" data-icon="' + s.icon + '"></span><h2 style="margin:0;font-size:1.25rem">' + esc(s.title) + "</h2></div>" +
         '<div class="lesson-list">' + rows + "</div></div>";
     }).join("");
@@ -369,7 +360,7 @@
     const groups = CHEAT.map((g, gi) => {
       const items = g.rows.map((r, ri) => {
         const d = cheatDetailFor(r[0], r[1]);
-        const searchText = (r[0] + " " + r[1] + " " + cheatDetailText(d)).toLowerCase();
+        const searchText = (g.group + " " + r[0] + " " + r[1] + " " + d.example + " " + cheatDetailText(d)).toLowerCase();
         const partsHtml = (d.parts || []).map((x) =>
           "<tr><td><code>" + esc(x[0]) + "</code></td><td>" + esc(x[1]) + "</td></tr>").join("");
         const pitfallsHtml = (d.pitfalls || []).map((x) => "<li>" + esc(x) + "</li>").join("");
@@ -398,10 +389,11 @@
       '<div class="section-title"><span class="icon" data-icon="layers"></span><h2>速查表（点开每个都有详解）</h2></div>' +
       '<p class="muted">写代码忘了怎么写？<strong>点开任意一条</strong>，都有保姆级详解：这是什么、怎么用（拼句子公式）、符号拆分（每个符号什么意思）、完整能跑的例子、在 IDEA 里怎么做、运行结果、避坑清单。看不懂英文就点开查。</p>' +
       '<div class="filter-bar" style="align-items:center">' +
-        '<input type="search" id="cheatSearch" placeholder="过滤速查表，比如输入 for / list / record / 分号 …" style="max-width:420px;flex:1">' +
+        '<input type="search" id="cheatSearch" aria-label="搜索速查表" placeholder="过滤速查表，比如输入 for / list / record / 分号 …" style="max-width:420px;flex:1">' +
         '<button class="chip-button" id="cheatExpandAll"><span class="icon" data-icon="chevronDown"></span>全部展开</button>' +
         '<button class="chip-button" id="cheatCollapseAll"><span class="icon" data-icon="chevronRight"></span>全部收起</button>' +
       "</div>" +
+      '<p id="cheatSearchStatus" class="cheat-search-status muted" role="status" hidden></p>' +
       '<div id="cheatBody">' + groups + "</div>";
     Icons.paint($("#view-cheatsheet"));
 
@@ -423,6 +415,7 @@
 
     $("#cheatSearch").addEventListener("input", (e) => {
       const kw = e.target.value.trim().toLowerCase();
+      let count = 0;
       $$("#cheatBody .cheat-group").forEach((grp) => {
         let anyVisible = false;
         $$(".cheat-item", grp).forEach((item) => {
@@ -430,11 +423,15 @@
           item.style.display = hit ? "" : "none";
           if (hit) {
             anyVisible = true;
+            count++;
             if (kw) setCheatOpen(item, true);
           }
         });
         grp.style.display = anyVisible ? "" : "none";
       });
+      const status = $("#cheatSearchStatus");
+      status.hidden = !kw;
+      status.textContent = count ? "找到 " + count + " 条相关内容" : "没有找到相关内容，换个关键词试试。";
     });
   }
 
@@ -835,8 +832,23 @@
     runJava($("#pgCode").value, $("#pgOut"), $("#pgStatus"));
   }
 
+  function openNav() {
+    $("#navRail").classList.add("nav-rail--open");
+    $("#scrim").classList.add("show");
+    $("#menuButton").setAttribute("aria-expanded", "true");
+    $("#mobileMore").setAttribute("aria-expanded", "true");
+  }
+  function closeNav() {
+    $("#navRail").classList.remove("nav-rail--open");
+    $("#scrim").classList.remove("show");
+    $("#menuButton").setAttribute("aria-expanded", "false");
+    $("#mobileMore").setAttribute("aria-expanded", "false");
+  }
+
   /* ---------- 搜索 ---------- */
+  let searchCloseTimer;
   function openSearch() {
+    clearTimeout(searchCloseTimer);
     const drawer = $("#searchDrawer");
     drawer.hidden = false;
     requestAnimationFrame(() => drawer.classList.add("open"));
@@ -849,7 +861,8 @@
     const drawer = $("#searchDrawer");
     drawer.classList.remove("open");
     $("#scrim").classList.remove("show");
-    setTimeout(() => (drawer.hidden = true), 250);
+    clearTimeout(searchCloseTimer);
+    searchCloseTimer = setTimeout(() => (drawer.hidden = true), 250);
   }
   function doSearch(kw) {
     kw = kw.trim().toLowerCase();
@@ -878,7 +891,7 @@
     });
     if (!res.length) { box.innerHTML = '<p class="muted" style="padding:8px">没找到相关内容，换个词试试。</p>'; return; }
     box.innerHTML = res.slice(0, 40).map((r) =>
-      '<div class="search-result" data-go="' + esc(r.go) + '"><span class="src">' + esc(r.src) + "</span><h4>" + esc(r.title) + "</h4><p>" + esc(r.sub) + "</p></div>").join("");
+      '<div role="button" tabindex="0" class="search-result" data-go="' + esc(r.go) + '"><span class="src">' + esc(r.src) + "</span><h4>" + esc(r.title) + "</h4><p>" + esc(r.sub) + "</p></div>").join("");
   }
 
   /* ---------- 全局事件委托 ---------- */
@@ -892,8 +905,15 @@
       }
       const copyBtn = t.closest("[data-copy]");
       if (copyBtn) { copyText(codeStore[copyBtn.dataset.copy]); return; }
+      const stageBtn = t.closest("[data-stage]");
+      if (stageBtn) {
+        showView("learn");
+        const stage = document.getElementById("stage-" + stageBtn.dataset.stage);
+        if (stage) stage.scrollIntoView({ behavior: "smooth", block: "start" });
+        return;
+      }
       const viewBtn = t.closest("[data-view]");
-      if (viewBtn) { showView(viewBtn.dataset.view); return; }
+      if (viewBtn) { closeNav(); showView(viewBtn.dataset.view); return; }
       const lessonBtn = t.closest("[data-lesson]");
       if (lessonBtn) { const [s, l] = lessonBtn.dataset.lesson.split("::"); openLesson(s, l); return; }
       const learnBtn = t.closest("[data-learn]");
@@ -909,7 +929,7 @@
       if (sr) {
         const go = sr.dataset.go;
         closeSearch();
-        if (go.startsWith("lesson:")) { const [, sl] = go.split(":"); const [s, l] = sl.split("::"); showView("learn"); openLesson(s, l); }
+        if (go.startsWith("lesson:")) { const [s, l] = go.slice("lesson:".length).split("::"); showView("learn"); openLesson(s, l); }
         else showView(go);
         return;
       }
@@ -930,8 +950,15 @@
     });
 
     $("#searchInput").addEventListener("input", (e) => doSearch(e.target.value));
-    $("#scrim").addEventListener("click", closeSearch);
-    document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSearch(); });
+    $("#menuButton").addEventListener("click", openNav);
+    $("#mobileMore").addEventListener("click", openNav);
+    $("#scrim").addEventListener("click", () => { closeSearch(); closeNav(); });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") { closeSearch(); closeNav(); }
+      if ((e.key === "Enter" || e.key === " ") && e.target.matches('[role="button"]')) {
+        e.preventDefault(); e.target.click();
+      }
+    });
   }
 
   function copyText(text) {
@@ -949,7 +976,6 @@
 
   /* ---------- 启动 ---------- */
   function init() {
-    $("#menuButton").style.display = "none";
     initTheme();
     bindGlobal();
     // 给导航项加 data-view（HTML 已写，但确保）

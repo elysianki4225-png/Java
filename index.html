@@ -18,14 +18,14 @@
 <body>
   <!-- 顶部应用栏 -->
   <header class="top-app-bar" id="topAppBar">
-    <button class="icon-button" id="menuButton" aria-label="打开导航">
+    <button class="icon-button" id="menuButton" aria-label="打开导航" aria-controls="navRail" aria-expanded="false">
       <span class="icon" data-icon="menu"></span>
     </button>
     <div class="top-app-bar__title">
       <span class="brand-logo" data-icon="coffee"></span>
       <div class="brand-text">
         <strong>走路java科技大挂</strong>
-        <small>27岁零基础保姆级 · Java 27主流 · IDEA 2026.3.1</small>
+        <small>JAVA 学习工作台</small>
       </div>
     </div>
     <div class="top-app-bar__actions">
@@ -40,6 +40,7 @@
 
   <!-- 侧边导航（桌面端） -->
   <nav class="nav-rail" id="navRail" aria-label="主导航">
+    <div class="nav-caption">学习工作台 <span>WORKSPACE</span></div>
     <button class="nav-item nav-item--active" data-view="home">
       <span class="icon" data-icon="home"></span>
       <span class="nav-label">首页</span>
@@ -82,10 +83,9 @@
   <nav class="bottom-nav" id="bottomNav" aria-label="底部导航">
     <button class="nav-item nav-item--active" data-view="home"><span class="icon" data-icon="home"></span><span class="nav-label">首页</span></button>
     <button class="nav-item" data-view="learn"><span class="icon" data-icon="book"></span><span class="nav-label">学习</span></button>
+    <button class="nav-item" data-view="cheatsheet"><span class="icon" data-icon="layers"></span><span class="nav-label">速查表</span></button>
     <button class="nav-item" data-view="codelib"><span class="icon" data-icon="code"></span><span class="nav-label">代码库</span></button>
-    <button class="nav-item" data-view="genius"><span class="icon" data-icon="brain"></span><span class="nav-label">傻瓜生成</span></button>
-    <button class="nav-item" data-view="translator"><span class="icon" data-icon="translate"></span><span class="nav-label">报错</span></button>
-    <button class="nav-item" data-view="about"><span class="icon" data-icon="info"></span><span class="nav-label">关于</span></button>
+    <button class="nav-item" id="mobileMore" aria-label="打开更多功能" aria-controls="navRail" aria-expanded="false"><span class="icon" data-icon="menu"></span><span class="nav-label">更多</span></button>
   </nav>
 
   <!-- 抽屉遮罩 -->
@@ -109,13 +109,13 @@
     <div class="search-drawer__header">
       <span class="icon" data-icon="search"></span>
       <input type="search" id="searchInput" placeholder="搜索课程、代码、术语……" autocomplete="off" />
-      <button class="icon-button" id="searchClose"><span class="icon" data-icon="close"></span></button>
+      <button class="icon-button" id="searchClose" aria-label="关闭搜索"><span class="icon" data-icon="close"></span></button>
     </div>
     <div class="search-drawer__results" id="searchResults"></div>
   </div>
 
   <!-- 提示条 -->
-  <div class="snackbar" id="snackbar" hidden></div>
+  <div class="snackbar" id="snackbar" role="status" hidden></div>
 
   <footer class="site-footer">
     <p>走路java科技大挂 · 用 SVG 图标打造 · 以 Java 27 为主流（2026年9月15日正式版）· 专为 IntelliJ IDEA 2026.3.1 定制</p>
