@@ -349,27 +349,91 @@
     Icons.paint($("#view-codelib"));
   }
 
-  /* ---------- 速查表 ---------- */
+  /* ---------- 速查表（点开每个都有保姆详解） ---------- */
+  function cheatDetailFor(code, short) {
+    if (typeof CHEAT_DETAIL !== "undefined" && CHEAT_DETAIL[code]) return CHEAT_DETAIL[code];
+    return {
+      what: short,
+      how: "公式：" + code,
+      parts: [[code, short]],
+      example: code,
+      idea: "粘贴到 main 里，点绿色三角运行，看底部 Run 窗输出。",
+      result: "（运行后看输出）",
+      pitfalls: ["少分号会报错", "中文标点要换英文"]
+    };
+  }
+  function cheatDetailText(d) {
+    return [d.what, d.how, d.idea, d.result, (d.parts || []).map((x) => x.join(" ")).join(" "), (d.pitfalls || []).join(" ")].join(" ").toLowerCase();
+  }
   function renderCheat() {
-    const groups = CHEAT.map((g) =>
-      '<div style="margin-bottom:22px"><div class="section-title"><span class="icon" data-icon="' + g.icon + '"></span><h2>' + esc(g.group) + "</h2></div>" +
-      '<div class="table-wrap"><table><tbody>' +
-      g.rows.map((r) => "<tr><td><code>" + esc(r[0]) + "</code></td><td>" + esc(r[1]) + "</td></tr>").join("") +
-      "</tbody></table></div></div>").join("");
+    const groups = CHEAT.map((g, gi) => {
+      const items = g.rows.map((r, ri) => {
+        const d = cheatDetailFor(r[0], r[1]);
+        const searchText = (r[0] + " " + r[1] + " " + cheatDetailText(d)).toLowerCase();
+        const partsHtml = (d.parts || []).map((x) =>
+          "<tr><td><code>" + esc(x[0]) + "</code></td><td>" + esc(x[1]) + "</td></tr>").join("");
+        const pitfallsHtml = (d.pitfalls || []).map((x) => "<li>" + esc(x) + "</li>").join("");
+        return '<div class="cheat-item" data-search="' + esc(searchText) + '">' +
+          '<button class="cheat-head" aria-expanded="false">' +
+            '<code>' + esc(r[0]) + "</code>" +
+            '<span class="cheat-short">' + esc(r[1]) + "</span>" +
+            '<span class="icon cheat-arrow" data-icon="chevronDown"></span>' +
+          "</button>" +
+          '<div class="cheat-detail" hidden>' +
+            '<div class="cheat-sec"><h4>这是什么</h4><p>' + esc(d.what) + "</p></div>" +
+            '<div class="cheat-sec"><h4>怎么用（拼句子公式）</h4><p>' + esc(d.how) + "</p></div>" +
+            '<div class="cheat-sec"><h4>符号拆分（每个符号什么意思）</h4><div class="table-wrap"><table><tbody>' + partsHtml + "</tbody></table></div></div>" +
+            '<div class="cheat-sec"><h4>完整能跑的例子（复制到 IDEA 就能用）</h4>' + codeBlock(d.example, d.lang || "java", "完整例子") + "</div>" +
+            '<div class="cheat-sec"><h4>在 IDEA 2026.3.1 里怎么做</h4><p>' + esc(d.idea) + "</p></div>" +
+            '<div class="cheat-sec"><h4>运行结果长什么样</h4>' + codeBlock(d.result, "bash", "运行结果") + "</div>" +
+            '<div class="cheat-sec"><h4>萌新避坑</h4><ul>' + pitfallsHtml + "</ul></div>" +
+          "</div>" +
+        "</div>";
+      }).join("");
+      return '<div class="cheat-group" style="margin-bottom:22px"><div class="section-title"><span class="icon" data-icon="' + g.icon + '"></span><h2>' + esc(g.group) + '</h2><span class="tag">' + g.rows.length + " 条 · 点开看详解</span></div>" +
+        '<div class="cheat-list">' + items + "</div></div>";
+    }).join("");
 
     $("#view-cheatsheet").innerHTML =
-      '<div class="section-title"><span class="icon" data-icon="layers"></span><h2>速查表</h2></div>' +
-      '<p class="muted">写代码时忘了怎么写，来这里一查就有。也可点右上角搜索图标全局搜。</p>' +
-      '<div class="filter-bar"><input type="search" id="cheatSearch" placeholder="过滤速查表，比如输入 for / list / record …" style="max-width:420px"></div>' +
+      '<div class="section-title"><span class="icon" data-icon="layers"></span><h2>速查表（点开每个都有详解）</h2></div>' +
+      '<p class="muted">写代码忘了怎么写？<strong>点开任意一条</strong>，都有保姆级详解：这是什么、怎么用（拼句子公式）、符号拆分（每个符号什么意思）、完整能跑的例子、在 IDEA 里怎么做、运行结果、避坑清单。看不懂英文就点开查。</p>' +
+      '<div class="filter-bar" style="align-items:center">' +
+        '<input type="search" id="cheatSearch" placeholder="过滤速查表，比如输入 for / list / record / 分号 …" style="max-width:420px;flex:1">' +
+        '<button class="chip-button" id="cheatExpandAll"><span class="icon" data-icon="chevronDown"></span>全部展开</button>' +
+        '<button class="chip-button" id="cheatCollapseAll"><span class="icon" data-icon="chevronRight"></span>全部收起</button>' +
+      "</div>" +
       '<div id="cheatBody">' + groups + "</div>";
     Icons.paint($("#view-cheatsheet"));
 
+    function setCheatOpen(item, open) {
+      const head = $(".cheat-head", item);
+      const detail = $(".cheat-detail", item);
+      if (!head || !detail) return;
+      detail.hidden = !open;
+      head.setAttribute("aria-expanded", open ? "true" : "false");
+      item.classList.toggle("open", open);
+    }
+    $$("#cheatBody .cheat-item").forEach((item) => {
+      $(".cheat-head", item).addEventListener("click", () => {
+        setCheatOpen(item, $(".cheat-detail", item).hidden);
+      });
+    });
+    $("#cheatExpandAll").addEventListener("click", () => $$("#cheatBody .cheat-item").forEach((it) => setCheatOpen(it, true)));
+    $("#cheatCollapseAll").addEventListener("click", () => $$("#cheatBody .cheat-item").forEach((it) => setCheatOpen(it, false)));
+
     $("#cheatSearch").addEventListener("input", (e) => {
       const kw = e.target.value.trim().toLowerCase();
-      $$("#cheatBody .table-wrap").forEach((tbl, idx) => {
-        const g = CHEAT[idx];
-        const hit = !kw || g.group.toLowerCase().includes(kw) || g.rows.some((r) => r[0].toLowerCase().includes(kw) || r[1].toLowerCase().includes(kw));
-        tbl.parentElement.style.display = hit ? "" : "none";
+      $$("#cheatBody .cheat-group").forEach((grp) => {
+        let anyVisible = false;
+        $$(".cheat-item", grp).forEach((item) => {
+          const hit = !kw || item.dataset.search.includes(kw);
+          item.style.display = hit ? "" : "none";
+          if (hit) {
+            anyVisible = true;
+            if (kw) setCheatOpen(item, true);
+          }
+        });
+        grp.style.display = anyVisible ? "" : "none";
       });
     });
   }
