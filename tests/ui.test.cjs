@@ -10,8 +10,7 @@ const { buildSync } = require('esbuild');
 const scripts = buildSync({
   stdin: {
     contents: `import './assets/js/app.js';
-      import { CHEAT } from './assets/js/content.js';
-      import { CHEAT_DETAIL } from './assets/js/cheat-detail.js';
+      import { CHEAT, CHEAT_DETAIL } from './assets/js/content.js';
       import { Icons } from './assets/js/icons.js';
       window.__cheatMissing = CHEAT.flatMap(g => g.rows).filter(r => !CHEAT_DETAIL[r[0]]).map(r => r[0]);
       window.__cheatIconMissing = CHEAT.filter(g => !Icons.has(g.icon)).map(g => g.icon);`,
@@ -50,7 +49,7 @@ test('速查按需创建，复制保留原文，离开后释放详情', async ()
   const app = await setup();
   const { window, $ } = app;
   $('#navRail [data-view="cheatsheet"]').click();
-  assert.equal(window.document.querySelectorAll('.cheat-head').length, 97);
+  assert.equal(window.document.querySelectorAll('.cheat-head').length, 28);
   assert.equal(window.document.querySelectorAll('.cheat-sec').length, 0);
   $('.cheat-head').click();
   assert.equal($('.cheat-head').getAttribute('aria-expanded'), 'true');
@@ -80,11 +79,11 @@ test('批量展开可中断，搜索能展开匹配内容', async () => {
   await wait(80);
   assert.equal(window.document.querySelectorAll('.cheat-head[aria-expanded="true"]').length, 0);
   $('#cheatExpandAll').click();
-  await waitUntil(() => window.document.querySelectorAll('.cheat-head[aria-expanded="true"]').length === 97);
-  assert.equal(window.document.querySelectorAll('.cheat-head[aria-expanded="true"]').length, 97);
+  await waitUntil(() => window.document.querySelectorAll('.cheat-head[aria-expanded="true"]').length === 28);
+  assert.equal(window.document.querySelectorAll('.cheat-head[aria-expanded="true"]').length, 28);
   $('#cheatCollapseAll').click();
   const search = $('#cheatSearch');
-  search.value = '分号';
+  search.value = 'DOM';
   search.dispatchEvent(new window.Event('input', { bubbles: true }));
   assert.match($('#cheatSearchStatus').textContent, /找到/);
   await wait(400);
@@ -113,40 +112,6 @@ test('主题快速切换和减少动态效果', async () => {
   assert.ok(!reduced.window.document.documentElement.classList.contains('theme-changing'));
   reduced.dom.window.close();
 });
-
-test('运行器首次使用时加载 CheerpJ，加载失败后可重试', async () => {
-  const app = await setup();
-  const { window, $ } = app;
-  assert.equal(window.document.querySelectorAll('script[src*="cheerpj"]').length, 0);
-  const head = window.document.head;
-  const originalAppend = head.appendChild.bind(head);
-  let attempts = 0;
-  head.appendChild = (node) => {
-    const result = originalAppend(node);
-    if (node.src && node.src.includes('cheerpj')) {
-      attempts++;
-      if (attempts === 1) setTimeout(() => node.onerror(), 0);
-      else setTimeout(() => {
-        window.cheerpjInit = async () => {};
-        window.cheerpjAddStringFile = () => {};
-        window.cheerpjRunMain = async () => {};
-        node.onload();
-      }, 0);
-    }
-    return result;
-  };
-  $('[data-run-pg]').click();
-  await wait(30);
-  assert.equal($('#pgStatus').textContent, '运行环境不可用');
-  assert.equal(window.document.querySelectorAll('script[src*="cheerpj"]').length, 0);
-  $('#pgRun').click();
-  await wait(30);
-  assert.equal($('#pgStatus').textContent, '运行完成');
-  assert.equal(attempts, 2);
-  assert.deepEqual(app.errors, []);
-  app.dom.window.close();
-});
-
 
 test('主题扩散支持连续切换，过期回调不会覆盖最新状态', async () => {
   const calls = [];
@@ -184,7 +149,7 @@ test('主题扩散支持连续切换，过期回调不会覆盖最新状态', as
 
 test('网站名称统一，所有速查条目仍有详情', async () => {
   const app = await setup();
-  assert.match(app.window.document.title, /Java 学习手册/);
+  assert.match(app.window.document.title, /前端学习手册/);
   assert.doesNotMatch(scripts + fs.readFileSync(path.join(root, 'index.html'), 'utf8'), /27\s*岁|走路java科技大挂|傻瓜|外挂/);
   assert.deepEqual(Array.from(app.window.__cheatMissing), []);
   assert.deepEqual(Array.from(app.window.__cheatIconMissing), []);
@@ -236,30 +201,43 @@ test('速查详情快速反向操作会取消旧动画并延续当前透明度',
   app.dom.window.close();
 });
 
-test('课程进度持久化、各页面可导航，生成器选择与输入一致', async () => {
+test('前端课程进度独立保存，各页面可导航', async () => {
   const app = await setup();
   const { window, $ } = app;
   $('#navRail [data-view="learn"]').click();
-  assert.equal(window.document.querySelectorAll('#view-learn .lesson-row').length, 57);
+  assert.equal(window.document.querySelectorAll('#view-learn .lesson-row').length, 28);
   $('#view-learn .lesson-row').click();
-  const learnButton = $('#view-learn [data-learn]');
-  const lessonId = learnButton.dataset.learn;
-  learnButton.click();
-  assert.ok(JSON.parse(window.localStorage.getItem('java_learned')).includes(lessonId));
-  for (const view of ['codelib', 'translator', 'generator', 'genius', 'versions', 'about', 'home']) {
+  const lessonId = $('#view-learn [data-learn]').dataset.learn;
+  $('#view-learn [data-learn]').click();
+  assert.ok(JSON.parse(window.localStorage.getItem('frontend_learned')).includes(lessonId));
+  for (const view of ['codelib', 'translator', 'playground', 'roadmap', 'about', 'home']) {
     $(`#navRail [data-view="${view}"]`).click();
     assert.equal($(`#view-${view}`).hidden, false);
     assert.ok($(`#view-${view}`).children.length > 0);
   }
-  $('#navRail [data-view="generator"]').click();
-  $('#tplSelect').value = 'forloop';
-  $('#tplSelect').dispatchEvent(new window.Event('change', { bubbles: true }));
-  $('#genBtn').click();
-  assert.match($('#genOut').textContent, /for/);
+  assert.deepEqual(app.errors, []);
+  app.dom.window.close();
+});
+
+test('前端练习场隔离脚本、限制网络，草稿保留并支持重置', async () => {
+  const app = await setup();
+  const { window, $ } = app;
+  $('#navRail [data-view="playground"]').click();
+  const frame = $('#previewFrame');
+  assert.equal(frame.getAttribute('sandbox'), 'allow-scripts');
+  assert.match(frame.srcdoc, /default-src 'none'/);
+  assert.match(frame.srcdoc, /form-action 'none'/);
+  $('#editor-html').value = '<p id="test">测试</p>';
+  $('#editor-html').dispatchEvent(new window.Event('input', { bubbles: true }));
+  $('#editor-js').value = 'document.querySelector("#test").textContent = "完成";';
+  $('#previewRun').click();
+  assert.match($('#previewFrame').srcdoc, /完成/);
   $('#navRail [data-view="home"]').click();
-  $('#navRail [data-view="generator"]').click();
-  assert.equal($('#tplSelect').value, 'forloop');
-  assert.ok($('#tplInputs [data-inp="n"]'));
+  assert.equal($('#view-playground').children.length, 0);
+  $('#navRail [data-view="playground"]').click();
+  assert.match($('#editor-html').value, /测试/);
+  $('#previewReset').click();
+  assert.match($('#editor-html').value, /你好，前端/);
   assert.deepEqual(app.errors, []);
   app.dom.window.close();
 });
@@ -285,7 +263,7 @@ test('搜索面板提供焦点循环、状态播报和安全的快速重开', as
   $('#searchButton').click();
   assert.equal($('#searchButton').getAttribute('aria-expanded'), 'true');
   await waitUntil(() => window.document.activeElement === $('#searchInput'));
-  $('#searchInput').value = '循环';
+  $('#searchInput').value = 'HTML';
   $('#searchInput').dispatchEvent(new window.Event('input', { bubbles: true }));
   assert.match($('#searchStatus').textContent, /找到/);
   assert.ok($('.search-result'));

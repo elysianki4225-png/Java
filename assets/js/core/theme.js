@@ -11,14 +11,14 @@ function applyTheme(t) {
   button.title = nextLabel;
   const ic = $("#themeToggle .icon");
   if (ic) { ic.dataset.icon = t === "dark" ? "sun" : "moon"; delete ic.dataset.painted; }
-  LS.set("java_theme", t);
+  LS.set("frontend_theme", t);
   Icons.paint($("#themeToggle"));
 }
 let themeTimer;
 let themeTransition;
 let themeRequest = 0;
 function initTheme() {
-  const saved = LS.get("java_theme", null);
+  const saved = LS.get("frontend_theme", null);
   const sysDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
   let requestedTheme = saved === "dark" || saved === "light" ? saved : (sysDark ? "dark" : "light");
   applyTheme(requestedTheme);

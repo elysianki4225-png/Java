@@ -61,3 +61,13 @@ body { accent-color: var(--md-sys-color-primary); }
   :where(button, [role="button"]):focus-visible, :where(input, select, textarea):focus-visible { outline: 2px solid Highlight; }
   .nav-item--active { outline: 2px solid Highlight; outline-offset: -2px; }
 }
+
+/* 前端练习场：编辑和预览在窄屏也保持可读。 */
+.editor-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 20px; }
+.editor-grid .field { min-width: 0; }
+.editor-grid .play-editor { width: 100%; min-height: 250px; resize: vertical; font: .82rem/1.6 var(--font-mono); tab-size: 2; }
+.play-actions, .preview-heading { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.preview-heading { justify-content: space-between; margin-top: 24px; }
+.preview-heading h3 { margin: 0 0 10px; }
+#previewFrame { width: 100%; min-height: 300px; background: white; border: 1px solid var(--md-sys-color-outline-variant); border-radius: 14px; }
+@media (max-width: 1000px) { .editor-grid { grid-template-columns: 1fr; } .editor-grid .play-editor { min-height: 165px; } }

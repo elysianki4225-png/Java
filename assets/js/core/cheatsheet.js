@@ -1,5 +1,4 @@
-import { CHEAT } from "../content.js";
-import { CHEAT_DETAIL } from "../cheat-detail.js";
+import { CHEAT, CHEAT_DETAIL } from "../content.js";
 import { Icons } from "../icons.js";
 import { $, $$, esc, prefersReducedMotion } from "./dom.js";
 import { codeBlock } from "./syntax.js";
@@ -12,9 +11,9 @@ function cheatDetailFor(code, short) {
     how: "公式：" + code,
     parts: [[code, short]],
     example: code,
-    idea: "粘贴到 main 里，点绿色三角运行，看底部 Run 窗输出。",
+    idea: "在练习场或自己的项目里尝试。",
     result: "（运行后看输出）",
-    pitfalls: ["少分号会报错", "中文标点要换英文"]
+    pitfalls: ["注意检查括号和英文标点", "确认代码适用的运行环境"]
   };
 }
 function cheatDetailText(d) {
@@ -28,9 +27,9 @@ function renderCheatDetail(d) {
   return '<div class="cheat-sec"><h4>这是什么</h4><p>' + esc(d.what) + "</p></div>" +
     '<div class="cheat-sec"><h4>怎么用（拼句子公式）</h4><p>' + esc(d.how) + "</p></div>" +
     '<div class="cheat-sec"><h4>符号拆分（每个符号什么意思）</h4><div class="table-wrap"><table><tbody>' + partsHtml + "</tbody></table></div></div>" +
-    '<div class="cheat-sec"><h4>完整能跑的例子（复制到 IDEA 就能用）</h4>' + codeBlock(d.example, d.lang || "java", "完整例子") + "</div>" +
-    '<div class="cheat-sec"><h4>在 IDEA 2026.3.1 里怎么做</h4><p>' + esc(d.idea) + "</p></div>" +
-    '<div class="cheat-sec"><h4>运行结果长什么样</h4>' + codeBlock(d.result, "bash", "运行结果") + "</div>" +
+    '<div class="cheat-sec"><h4>示例代码</h4>' + codeBlock(d.example, d.lang || "text", "完整例子") + "</div>" +
+    '<div class="cheat-sec"><h4>动手试一试</h4><p>' + esc(d.idea) + "</p></div>" +
+    '<div class="cheat-sec"><h4>运行结果与前提</h4>' + codeBlock(d.result, "bash", "运行结果") + "</div>" +
     '<div class="cheat-sec"><h4>初学者避坑</h4><ul>' + pitfallsHtml + "</ul></div>";
 }
 function renderCheat() {
@@ -49,10 +48,10 @@ function renderCheat() {
   }).join("");
 
   $("#view-cheatsheet").innerHTML =
-    '<div class="section-title cheat-page-title"><span class="icon" data-icon="layers"></span><h2>Java 速查表</h2></div>' +
-    '<p class="muted">按关键词查找语法或工具，展开条目查看用法、示例、IDEA 操作与注意事项。</p>' +
+    '<div class="section-title cheat-page-title"><span class="icon" data-icon="layers"></span><h2>前端速查表</h2></div>' +
+    '<p class="muted">按关键词查找语法或工具，展开条目查看用法、示例、操作步骤与注意事项。</p>' +
     '<div class="filter-bar cheat-toolbar">' +
-      '<input type="search" id="cheatSearch" aria-label="搜索速查表" placeholder="搜索语法、关键词或符号，例如 for、分号">' +
+      '<input type="search" id="cheatSearch" aria-label="搜索速查表" placeholder="搜索语法、关键词或符号，例如 DOM、CSS、事件">' +
       '<button class="chip-button" id="cheatExpandAll"><span class="icon" data-icon="chevronDown"></span>全部展开</button>' +
       '<button class="chip-button" id="cheatCollapseAll"><span class="icon" data-icon="chevronRight"></span>全部收起</button>' +
     "</div>" +
