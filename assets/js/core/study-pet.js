@@ -58,7 +58,7 @@ export function initStudyPet() {
   let sleeping = false, sleepCause = '', wakeStage = 0, wakeUntil = 0, lastActivity = Date.now(), lastIdlePrompt = 0, wakeTimers = [], resleepTimer;
   let messageIndex = 0, patIndex = 0;
   let x = 0, y = 0, drag = null, frame = 0, suppressClick = false, reactionTimer;
-  const rig = createPetRig($('#petRig'), art, () => selected.id === 'reimu' && !sleeping && !wakeStage && !collapsed && !document.hidden && !(motion && motion.matches));
+  const rig = createPetRig($('#petRig'), art, () => selected.id === 'reimu' && !sleeping && !wakeStage && !collapsed && !document.hidden && !document.body.classList.contains('letters-open') && !(motion && motion.matches));
   const mobile = () => window.matchMedia && window.matchMedia('(max-width: 860px)').matches;
   const limits = () => ({ maxX: Math.max(8, innerWidth - pet.offsetWidth - 8), maxY: Math.max(8, innerHeight - pet.offsetHeight - (mobile() ? 82 : 12)), minY: 8 });
   function position(nx, ny) {
@@ -104,7 +104,7 @@ export function initStudyPet() {
     return [{ text: mixed[0], lang: 'ja' }, { text: mixed[1], lang: 'zh' }];
   }
   function announceTime() {
-    if (!autoBubble || selected.id !== 'reimu' || collapsed || sleeping || document.hidden || !bubble.hidden || !menu.hidden || drag) return;
+    if (!autoBubble || selected.id !== 'reimu' || collapsed || sleeping || document.hidden || document.body.classList.contains('letters-open') || !bubble.hidden || !menu.hidden || drag) return;
     const time = updateTime();
     autoSay(themedLine(`现在是 ${time} 哦～ 陪你一起学习！(*^_^*)`, `いまは ${time} だよ。一緒にゆっくり勉強しようね！(*^_^*)`, ['いまは ', `${time} 哦～ 一起慢慢学习吧！(*^_^*)`]));
   }
@@ -189,7 +189,7 @@ export function initStudyPet() {
   }
   function checkIdle() {
     const now = Date.now();
-    if (!autoBubble || selected.id !== 'reimu' || isBedtime(new Date()) || sleeping || collapsed || document.hidden || !bubble.hidden || !menu.hidden || drag || now - lastActivity < 10 * 60 * 1000 || now - lastIdlePrompt < 5 * 60 * 1000) return;
+    if (!autoBubble || selected.id !== 'reimu' || isBedtime(new Date()) || sleeping || collapsed || document.hidden || document.body.classList.contains('letters-open') || !bubble.hidden || !menu.hidden || drag || now - lastActivity < 10 * 60 * 1000 || now - lastIdlePrompt < 5 * 60 * 1000) return;
     lastIdlePrompt = now; updateTime();
     autoSay(nextDialogue('idle', chatLanguage));
   }
@@ -283,9 +283,10 @@ export function initStudyPet() {
     else { setSleeping(true); say(themedLine('一起休息一会儿吧，晚安～ (u_u)', '一緒に少し休もうね。おやすみ～ (u_u)', ['おやすみ～ ', '一起休息一会儿吧 (u_u)'])); }
     setBubble(true);
   });
-  $('#petHide').addEventListener('click', () => { setCollapsed(true); restore.focus(); });
+  $('#petHide').addEventListener('click', () => { setCollapsed(true); document.dispatchEvent(new CustomEvent('petcollapsed')); restore.focus(); });
   restore.addEventListener('click', () => { setCollapsed(false); setBubble(true); say(themedLine('我回来啦，需要的时候再叫我。', 'ただいま！必要なときに呼んでね。', ['ただいま！ ', '需要的时候再叫我哦。'])); character.focus(); });
   window.addEventListener('resize', () => { position(x, y); });
+  document.addEventListener('lettersvisibilitychange', () => rig.sync());
   document.addEventListener('visibilitychange', () => { updateArt(); if (!document.hidden) { lastActivity = Date.now(); updateTime(); checkSchedule(); } });
   for (const type of ['pointerdown', 'keydown', 'wheel', 'touchstart']) document.addEventListener(type, () => { lastActivity = Date.now(); }, { passive: true });
   if (motion && motion.addEventListener) motion.addEventListener('change', () => { if (motion.matches && wakeStage) cancelWake(); updateArt(); });
@@ -298,7 +299,7 @@ export function initStudyPet() {
   setTimeout(announceTime, 3500);
   setInterval(announceTime, 5 * 60 * 1000);
   setInterval(() => {
-    if (selected.id !== 'reimu' || sleeping || wakeStage || collapsed || document.hidden || drag || (motion && motion.matches) || pet.classList.contains('is-happy')) return;
+    if (selected.id !== 'reimu' || sleeping || wakeStage || collapsed || document.hidden || document.body.classList.contains('letters-open') || drag || (motion && motion.matches) || pet.classList.contains('is-happy')) return;
     expressionTick++;
     const smile = expressionTick % 3 === 0;
     blinking = !smile; idleSmile = smile; updateArt(smile ? 'face' : false);

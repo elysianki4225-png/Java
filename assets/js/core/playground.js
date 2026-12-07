@@ -156,9 +156,13 @@ function renderPlayground() {
     const seq = ++runSequence; clearTimeout(autoTimer);
     runStatus.textContent = '正在保存并构建项目…';
     try {
-      await flush(); const version = revision;
+      await flush(); if (!active() || seq !== runSequence) return;
+      const version = revision;
       const files = await store.getProjectFiles(projectId);
+      if (!active() || seq !== runSequence || version !== revision) return;
       compiler ||= await import('../playground/project-compiler.js');
+      // 离开页面或触发新一轮运行时，不要在异步加载完成后启动废弃的编译器 worker。
+      if (!active() || seq !== runSequence || version !== revision) return;
       const nextToken = 'run-' + seq + '-' + Math.random().toString(36).slice(2);
       const output = await compiler.buildProject(files, nextToken);
       if (!active() || seq !== runSequence || version !== revision) return;
@@ -291,7 +295,7 @@ function renderPlayground() {
     alive = false; runSequence++; token = ''; clearTimeout(autoTimer); clearTimeout(saveTimer);
     document.removeEventListener('pointerdown', closeMenus);
     window.removeEventListener('message', onMessage); window.removeEventListener('beforeunload', beforeUnload);
-    editor?.destroy(); compiler?.stopCompiler(); host.replaceChildren(); return true;
+    editor?.destroy(); compiler?.stopCompiler(); frame.srcdoc = ''; host.replaceChildren(); return true;
   };
 }
 function disposePlayground() { if (dispose && !dispose()) return false; dispose = null; return true; }

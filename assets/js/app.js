@@ -5,6 +5,7 @@ import { $, $$, esc, LS, prefersReducedMotion } from "./core/dom.js";
 import { codeBlock } from "./core/syntax.js";
 import { initLanguage, normalizeSearch } from "./core/language.js";
 import { renderGuides } from "./content/guides.js";
+import { initLetters } from "./core/letters.js";
 import { initStudyPet } from "./core/study-pet.js";
 import { initTheme } from "./core/theme.js";
 import { renderCheat } from "./core/cheatsheet.js";
@@ -97,6 +98,17 @@ import { renderPlayground, disposePlayground } from "./core/playground.js";
       if (active) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
     });
   }
+  const regionOptions = ['auto', 'all', 'mainland', 'taiwan', 'hongkong', 'macau'];
+  let guideRegion = LS.get('guide_region', 'auto');
+  if (!regionOptions.includes(guideRegion)) guideRegion = 'auto';
+  function updateGuides(preserve = false, focusRegion = false) {
+    const root = $('#view-guides');
+    const open = preserve ? [...root.querySelectorAll('.guide-panel')].map(panel => panel.open) : null;
+    const region = guideRegion === 'auto' ? (document.documentElement.lang === 'zh-Hant-TW' ? 'taiwan' : 'mainland') : guideRegion;
+    root.innerHTML = renderGuides(trackId, TRACKS[trackId].label, region, guideRegion);
+    if (open) root.querySelectorAll('.guide-panel').forEach((panel, index) => { panel.open = !!open[index]; });
+    if (focusRegion) $('#guideRegion').focus({ preventScroll: true });
+  }
   let disposeCheatView = null;
   function showView(view, options = {}) {
     if (disposeCheatView) { disposeCheatView(); disposeCheatView = null; }
@@ -114,7 +126,7 @@ import { renderPlayground, disposePlayground } from "./core/playground.js";
     if (view === "translator") renderTranslator(data.ERRORS);
     if (view === "playground") renderPlayground();
     if (view === "roadmap") renderRoadmap();
-    if (view === "guides") $("#view-guides").innerHTML = renderGuides(trackId, TRACKS[trackId].label);
+    if (view === "guides") updateGuides();
     if (view === "about") renderAbout();
     animateView($("#view-" + view));
   }
@@ -378,6 +390,7 @@ import { renderPlayground, disposePlayground } from "./core/playground.js";
   let searchOpen = false;
   let searchCloseTimer, searchFrame;
   function openNav(event) {
+    document.dispatchEvent(new CustomEvent("closeletters"));
     if (searchOpen) closeSearch(false);
     navTrigger = event.currentTarget;
     $("#navRail").classList.add("nav-rail--open");
@@ -399,6 +412,7 @@ import { renderPlayground, disposePlayground } from "./core/playground.js";
 
   /* ---------- 搜索 ---------- */
   function openSearch() {
+    document.dispatchEvent(new CustomEvent("closeletters"));
     closeNav(false);
     clearTimeout(searchCloseTimer);
     if (searchFrame) cancelAnimationFrame(searchFrame);
@@ -561,6 +575,11 @@ import { renderPlayground, disposePlayground } from "./core/playground.js";
       }
     });
 
+    $('#view-guides').addEventListener('change', e => {
+      if (e.target.id !== 'guideRegion' || !regionOptions.includes(e.target.value)) return;
+      guideRegion = e.target.value; LS.set('guide_region', guideRegion); updateGuides(true, true);
+    });
+    document.addEventListener('displaylanguagechange', () => { if (state.view === 'guides' && guideRegion === 'auto') updateGuides(true); });
     $('#trackSwitch').addEventListener('click', e => { const button = e.target.closest('[data-track]'); if (button) selectTrack(button.dataset.track); });
     document.addEventListener('pointerdown', e => { if (!$('#trackSwitch').contains(e.target)) $('#trackSwitch').open = false; });
     $('#trackSwitch').addEventListener('keydown', e => { if (e.key === 'Escape' && $('#trackSwitch').open) { e.preventDefault(); $('#trackSwitch').open = false; $('#trackSwitch summary').focus(); } });
@@ -600,6 +619,7 @@ import { renderPlayground, disposePlayground } from "./core/playground.js";
     initTheme();
     initLanguage();
     initStudyPet();
+    initLetters({ beforeOpen: () => { closeSearch(false); closeNav(false); } });
     bindGlobal();
     // 给导航项加 data-view（HTML 已写，但确保）
     Icons.paint(document);

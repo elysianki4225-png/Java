@@ -2,7 +2,7 @@
 .cheat-page-title { margin-top: 0; }
 .cheat-page-title + p { max-width: 68ch; line-height: 1.75; }
 .cheat-toolbar { align-items: center; gap: 10px; margin: 22px 0 28px; }
-.cheat-toolbar input[type="search"] { flex: 1 1 300px; max-width: 520px; }
+.cheat-toolbar input[type="search"] { flex: 1 1 300px; min-width: 0; max-width: 520px; }
 .cheat-toolbar .chip-button { background: var(--md-sys-color-surface); }
 .cheat-group { margin-bottom: 32px; }
 .cheat-group .section-title { margin: 0 0 14px; }

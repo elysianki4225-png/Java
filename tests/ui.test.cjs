@@ -727,3 +727,112 @@ test('灵梦待机时轮流眨眼和微笑，减少动态时不自动变换', as
     app.window.close();
   }
 });
+
+test('资源地区随界面语言切换，也能手动选择并保存，保持折叠状态和焦点', async () => {
+  const app = await setup();
+  const { $, window } = app;
+  $('#navRail [data-view="guides"]').click();
+  assert.equal($('#guideRegion').value, 'auto');
+  assert.match($('#view-guides').textContent, /中国大陆 · 先分清自考和软考/);
+  assert.ok(!$('#view-guides').textContent.includes('台湾 · 训练与求职准备'));
+  window.document.querySelectorAll('.guide-panel')[2].open = true;
+  window.document.querySelectorAll('.guide-panel')[4].open = true;
+  $('#languageToggle').click();
+  await waitUntil(() => window.document.documentElement.lang === 'zh-Hant-TW');
+  await waitUntil(() => $('#view-guides').textContent.includes('臺灣 · 訓練與求職準備'));
+  assert.ok(window.document.querySelectorAll('.guide-panel')[2].open);
+  assert.ok(window.document.querySelectorAll('.guide-panel')[4].open);
+  assert.ok(!$('#view-guides').textContent.includes('先分清自考和軟考'));
+  $('#guideRegion').value = 'hongkong';
+  $('#guideRegion').dispatchEvent(new window.Event('change', { bubbles: true }));
+  assert.equal(JSON.parse(window.localStorage.getItem('guide_region')), 'hongkong');
+  assert.equal(window.document.activeElement, $('#guideRegion'));
+  assert.ok(window.document.querySelectorAll('.guide-panel')[4].open);
+  assert.ok($('#view-guides a[href*="erb.org"]'));
+  $('#languageToggle').click();
+  await waitUntil(() => window.document.documentElement.lang === 'zh-CN');
+  assert.equal($('#guideRegion').value, 'hongkong');
+  assert.ok($('#view-guides a[href*="erb.org"]'));
+  assert.deepEqual(app.errors, []);
+  window.close();
+  const saved = await setup(false, w => w.localStorage.setItem('guide_region', JSON.stringify('macau')));
+  saved.$('#navRail [data-view="guides"]').click();
+  assert.equal(saved.$('#guideRegion').value, 'macau');
+  assert.ok(saved.$('#view-guides a[href*="dsal.gov.mo"]'));
+  saved.window.close();
+});
+
+test('纸笺侧栏独立可开关，收起桌宠后从侧栏恢复，并支持键盘和繁体', async () => {
+  const app = await setup();
+  const { window, $ } = app;
+  assert.equal(window.document.querySelectorAll('.letter-paper').length, 18);
+  $('#lettersTab').click();
+  assert.equal($('#lettersOverlay').hidden, false);
+  assert.equal(window.document.activeElement.id, 'lettersClose');
+  assert.equal($('#lettersTab').getAttribute('aria-expanded'), 'true');
+  assert.equal($('#lettersPet').hidden, true);
+  window.document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  assert.equal($('#lettersOverlay').hidden, true);
+  $('#petHide').click();
+  assert.equal($('#lettersOverlay').hidden, false);
+  assert.equal($('#lettersPet').hidden, false);
+  assert.equal(window.document.activeElement.id, 'petRestore');
+  $('#petRestore').click();
+  assert.equal($('#lettersOverlay').hidden, true);
+  assert.equal($('#petCharacter').hidden, false);
+  assert.equal(window.document.activeElement.id, 'petCharacter');
+  $('#languageToggle').click();
+  await waitUntil(() => window.document.documentElement.lang === 'zh-Hant-TW');
+  $('#lettersTab').click();
+  await waitUntil(() => $('#lettersTitle').textContent.includes('給你的一封信'));
+  assert.equal($('#lettersOverlay').hidden, false);
+  $('#lettersClose').click();
+  assert.deepEqual(app.errors, []);
+  window.close();
+  const saved = await setup(false, w => w.localStorage.setItem('study_pet', JSON.stringify({ seen: true, collapsed: true })));
+  assert.equal(saved.$('#lettersOverlay').hidden, true);
+  saved.$('#lettersTab').click();
+  assert.equal(saved.$('#lettersPet').hidden, false);
+  saved.$('#petRestore').click();
+  assert.equal(saved.$('#petCharacter').hidden, false);
+  saved.window.close();
+});
+
+test('离开速查表时取消未完成的详情动画', async () => {
+  const animations = [];
+  const app = await setup(false, w => {
+    w.HTMLElement.prototype.animate = function () {
+      const animation = { canceled: false, onfinish: null, cancel() { this.canceled = true; } };
+      if (this.classList.contains('cheat-detail')) animations.push(animation);
+      return animation;
+    };
+  });
+  app.$('#navRail [data-view="cheatsheet"]').click();
+  app.$('.cheat-head').click();
+  assert.equal(animations.length, 1);
+  app.$('#navRail [data-view="home"]').click();
+  assert.equal(animations[0].canceled, true);
+  assert.equal(app.$('#view-cheatsheet').children.length, 0);
+  app.window.close();
+});
+
+test('练习场反复进入退出不累积全局监听', async () => {
+  let tracked;
+  const app = await setup(false, w => {
+    tracked = new Map();
+    for (const [target, type] of [[w.document, 'pointerdown'], [w, 'message'], [w, 'beforeunload']]) {
+      const listeners = new Set(); tracked.set(type, listeners);
+      const add = target.addEventListener, remove = target.removeEventListener;
+      target.addEventListener = function (name, listener, options) { if (name === type) listeners.add(listener); return add.call(this, name, listener, options); };
+      target.removeEventListener = function (name, listener, options) { if (name === type) listeners.delete(listener); return remove.call(this, name, listener, options); };
+    }
+  });
+  const baseline = [...tracked.values()].map(listeners => listeners.size);
+  for (let i = 0; i < 5; i++) {
+    app.$('#navRail [data-view="playground"]').click();
+    assert.deepEqual([...tracked.values()].map(listeners => listeners.size), baseline.map(size => size + 1));
+    app.$('#navRail [data-view="home"]').click();
+    assert.deepEqual([...tracked.values()].map(listeners => listeners.size), baseline);
+  }
+  app.window.close();
+});
