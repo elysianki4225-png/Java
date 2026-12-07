@@ -39,7 +39,8 @@
 
 ```
 index.html                  页面骨架 + M3 导航
-assets/css/style.css        Material 3 主题（亮/暗双色 + 响应式）
+assets/css/style.css        网站组件、配色变量、响应式和交互动效
+assets/css/theme-transition.css  主动切换主题时的短时颜色过渡
 assets/js/icons.js          全部 SVG 图标
 assets/js/data.js           基础学习内容（42课/代码库/速查表/术语/版本/报错）
 assets/js/nanny-new.js      保姆新增阶段（阶段零开局 + 阶段九 Java 27）
@@ -47,12 +48,27 @@ assets/js/nanny-extra.js    42课逐课保姆拆解（逐词/逐行/IDEA/模板/
 assets/js/nanny-data.js     数据扩充（模板库/速查/术语/版本/报错/生成器）
 assets/js/cheat-detail.js   速查表97条详解（是什么/怎么用/符号拆分/例子/IDEA/结果/避坑）
 assets/js/app.js            交互逻辑（主题、进度、运行器、翻译、生成器）
+tests/ui.test.cjs           DOM 交互与性能相关回归测试
 ```
 
 ## 说明
 
-- 代码运行器依赖浏览器内 Java 运行环境（CheerpJ，从公共 CDN 加载），首次使用需联网，只支持传统版（`public class Main`）。
+- 代码运行器依赖浏览器内 Java 运行环境（CheerpJ，第一次使用时从公共 CDN 按需加载），首次使用需联网，只支持传统版（`public class Main`）。
 - 紧凑版（`void main() { IO.println(...); }`）需 JDK 27，请在 IntelliJ IDEA 2026.3.1 里运行（右键 src → New → Java Compact File）。
 - 用到 `Scanner` 读键盘的程序在网页运行器里无法输入，请在 IDEA 里跑。
 - 学习进度存在浏览器本地（localStorage），换设备不会同步。
 - Java 27（2026-09-15 GA）：4个正式版（G1默认GC/抗量子TLS/紧凑对象头/JFR脱敏）对萌新代码零影响；预览/孵化功能萌新先别碰。
+
+## 给维护者：测试与性能约定
+
+网站本身仍是静态文件，无需构建；运行自动化测试需要 Node.js 18 或更新版本：
+
+```bash
+npm ci
+npm test
+```
+
+- 亮暗配色变量集中在 `style.css` 开头；`theme-transition.css` 只负责切换过程，不要在普通页面操作时启用全站过渡。用户选择“减少动态效果”时不运行动画。
+- 速查详情首次展开才生成；批量展开和搜索的匹配项分帧处理，并可被新操作或离开页面中断。修改速查逻辑时保持这个取消机制。
+- 代码复制直接读取对应代码块的文本，不要重新引入持续增长的全局代码缓存。
+- `npm test` 覆盖速查延迟生成、复制、批量任务取消、搜索、主题快速切换、减少动态效果以及运行器延迟加载与失败重试。它使用模拟 DOM，不能代替真实浏览器的视觉、性能和长期内存测试。

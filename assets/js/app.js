@@ -26,10 +26,12 @@
   function animateView(view) {
     if (viewAnimation) { viewAnimation.cancel(); viewAnimation = null; }
     if (!view || prefersReducedMotion() || typeof view.animate !== "function") return;
-    viewAnimation = view.animate([
+    const animation = view.animate([
       { opacity: 0.75, transform: "translateY(9px)" },
       { opacity: 1, transform: "translateY(0)" }
     ], { duration: 220, easing: "cubic-bezier(.16, 1, .3, 1)" });
+    viewAnimation = animation;
+    animation.onfinish = () => { if (viewAnimation === animation) viewAnimation = null; };
   }
 
   /* ---------- 状态 ---------- */
@@ -67,14 +69,10 @@
     return out;
   }
 
-  const codeStore = {};
-  let cbN = 0;
   function codeBlock(code, lang, cap) {
-    const id = "cb" + (++cbN);
-    codeStore[id] = code;
     return '<div class="code-block">' +
       '<div class="code-block__bar"><span class="lang">' + (lang || "java") + '</span>' +
-      '<button class="copy-btn" data-copy="' + id + '"><span class="icon" data-icon="copy"></span>复制</button></div>' +
+      '<button class="copy-btn" data-copy-code><span class="icon" data-icon="copy"></span>复制</button></div>' +
       '<pre><code>' + highlightJava(code) + "</code></pre>" +
       (cap ? '<div class="code-block__bar" style="background:transparent;border-top:1px solid var(--md-sys-color-outline-variant)"><span>' + esc(cap) + "</span></div>" : "") +
       "</div>";
@@ -106,13 +104,29 @@
     LS.set("java_theme", t);
     Icons.paint($("#themeToggle"));
   }
+  let themeTimer;
   function initTheme() {
     const saved = LS.get("java_theme", null);
     const sysDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
     applyTheme(saved || (sysDark ? "dark" : "light"));
+    // 过渡真正结束后释放临时规则；定时器仅作被中断或后台页面的兜底。
+    document.body.addEventListener("transitionend", (event) => {
+      if (event.target === document.body && event.propertyName === "background-color") {
+        clearTimeout(themeTimer);
+        document.documentElement.classList.remove("theme-changing");
+      }
+    });
     $("#themeToggle").addEventListener("click", () => {
       const cur = document.documentElement.getAttribute("data-theme");
+      const root = document.documentElement;
+      clearTimeout(themeTimer);
+      if (!prefersReducedMotion()) {
+        root.classList.add("theme-changing");
+        // 先应用过渡规则，再更改变量；连续点击从当前颜色继续过渡。
+        getComputedStyle(document.body).backgroundColor;
+      }
       applyTheme(cur === "dark" ? "light" : "dark");
+      themeTimer = setTimeout(() => root.classList.remove("theme-changing"), 1000);
       const icon = $("#themeToggle .icon");
       if (!prefersReducedMotion() && icon && typeof icon.animate === "function") {
         icon.animate([{ transform: "rotate(-35deg) scale(.75)", opacity: .5 }, { transform: "rotate(0) scale(1)", opacity: 1 }], { duration: 220, easing: "cubic-bezier(.16, 1, .3, 1)" });
@@ -128,7 +142,9 @@
       if (active) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
     });
   }
+  let disposeCheatView = null;
   function showView(view, options = {}) {
+    if (disposeCheatView) { disposeCheatView(); disposeCheatView = null; }
     state.view = view;
     ["home", "learn", "codelib", "cheatsheet", "translator", "generator", "genius", "versions", "about"].forEach((v) => {
       $("#view-" + v).hidden = v !== view;
@@ -384,30 +400,29 @@
   function cheatDetailText(d) {
     return [d.what, d.how, d.idea, d.result, (d.parts || []).map((x) => x.join(" ")).join(" "), (d.pitfalls || []).join(" ")].join(" ").toLowerCase();
   }
+  // 仅为展开的条目构建详情，避免进入速查表时一次创建数千个节点。
+  function renderCheatDetail(d) {
+    const partsHtml = (d.parts || []).map((x) =>
+      "<tr><td><code>" + esc(x[0]) + "</code></td><td>" + esc(x[1]) + "</td></tr>").join("");
+    const pitfallsHtml = (d.pitfalls || []).map((x) => "<li>" + esc(x) + "</li>").join("");
+    return '<div class="cheat-sec"><h4>这是什么</h4><p>' + esc(d.what) + "</p></div>" +
+      '<div class="cheat-sec"><h4>怎么用（拼句子公式）</h4><p>' + esc(d.how) + "</p></div>" +
+      '<div class="cheat-sec"><h4>符号拆分（每个符号什么意思）</h4><div class="table-wrap"><table><tbody>' + partsHtml + "</tbody></table></div></div>" +
+      '<div class="cheat-sec"><h4>完整能跑的例子（复制到 IDEA 就能用）</h4>' + codeBlock(d.example, d.lang || "java", "完整例子") + "</div>" +
+      '<div class="cheat-sec"><h4>在 IDEA 2026.3.1 里怎么做</h4><p>' + esc(d.idea) + "</p></div>" +
+      '<div class="cheat-sec"><h4>运行结果长什么样</h4>' + codeBlock(d.result, "bash", "运行结果") + "</div>" +
+      '<div class="cheat-sec"><h4>萌新避坑</h4><ul>' + pitfallsHtml + "</ul></div>";
+  }
   function renderCheat() {
     const groups = CHEAT.map((g, gi) => {
       const items = g.rows.map((r, ri) => {
         const d = cheatDetailFor(r[0], r[1]);
         const searchText = (g.group + " " + r[0] + " " + r[1] + " " + d.example + " " + cheatDetailText(d)).toLowerCase();
-        const partsHtml = (d.parts || []).map((x) =>
-          "<tr><td><code>" + esc(x[0]) + "</code></td><td>" + esc(x[1]) + "</td></tr>").join("");
-        const pitfallsHtml = (d.pitfalls || []).map((x) => "<li>" + esc(x) + "</li>").join("");
-        return '<div class="cheat-item" data-search="' + esc(searchText) + '">' +
+        return '<div class="cheat-item" data-group="' + gi + '" data-row="' + ri + '" data-search="' + esc(searchText) + '">' +
           '<button class="cheat-head" aria-expanded="false" aria-controls="cheat-detail-' + gi + '-' + ri + '">' +
-            '<code>' + esc(r[0]) + "</code>" +
-            '<span class="cheat-short">' + esc(r[1]) + "</span>" +
-            '<span class="icon cheat-arrow" data-icon="chevronDown"></span>' +
-          "</button>" +
-          '<div class="cheat-detail" id="cheat-detail-' + gi + '-' + ri + '" hidden>' +
-            '<div class="cheat-sec"><h4>这是什么</h4><p>' + esc(d.what) + "</p></div>" +
-            '<div class="cheat-sec"><h4>怎么用（拼句子公式）</h4><p>' + esc(d.how) + "</p></div>" +
-            '<div class="cheat-sec"><h4>符号拆分（每个符号什么意思）</h4><div class="table-wrap"><table><tbody>' + partsHtml + "</tbody></table></div></div>" +
-            '<div class="cheat-sec"><h4>完整能跑的例子（复制到 IDEA 就能用）</h4>' + codeBlock(d.example, d.lang || "java", "完整例子") + "</div>" +
-            '<div class="cheat-sec"><h4>在 IDEA 2026.3.1 里怎么做</h4><p>' + esc(d.idea) + "</p></div>" +
-            '<div class="cheat-sec"><h4>运行结果长什么样</h4>' + codeBlock(d.result, "bash", "运行结果") + "</div>" +
-            '<div class="cheat-sec"><h4>萌新避坑</h4><ul>' + pitfallsHtml + "</ul></div>" +
-          "</div>" +
-        "</div>";
+            '<code>' + esc(r[0]) + '</code><span class="cheat-short">' + esc(r[1]) + '</span>' +
+            '<span class="icon cheat-arrow" data-icon="chevronDown"></span></button>' +
+          '<div class="cheat-detail" id="cheat-detail-' + gi + '-' + ri + '" hidden></div></div>';
       }).join("");
       return '<div class="cheat-group" style="margin-bottom:22px"><div class="section-title"><span class="icon" data-icon="' + g.icon + '"></span><h2>' + esc(g.group) + '</h2><span class="tag">' + g.rows.length + " 条 · 点开看详解</span></div>" +
         '<div class="cheat-list">' + items + "</div></div>";
@@ -425,12 +440,43 @@
       '<div id="cheatBody">' + groups + "</div>";
     Icons.paint($("#view-cheatsheet"));
 
-    // 单条展开才播放过渡；批量操作和筛选保持即时，避免 97 条同时测量布局。
+    // 单条展开才播放过渡；批量创建分帧完成，避免阻塞输入。
     const detailAnimations = new WeakMap();
+    let batchFrame = null;
+    let pendingItems = new Set();
+    function cancelBatch() {
+      if (batchFrame !== null) cancelAnimationFrame(batchFrame);
+      batchFrame = null;
+      pendingItems.clear();
+    }
+    function openInBatches(items) {
+      cancelBatch();
+      pendingItems = new Set(items);
+      function nextBatch() {
+        batchFrame = null;
+        for (let i = 0; i < 6 && pendingItems.size; i++) {
+          const item = pendingItems.values().next().value;
+          pendingItems.delete(item);
+          setCheatOpen(item, true);
+        }
+        if (pendingItems.size) batchFrame = requestAnimationFrame(nextBatch);
+      }
+      nextBatch();
+    }
+    disposeCheatView = () => {
+      cancelBatch();
+      $("#view-cheatsheet").replaceChildren();
+    };
     function setCheatOpen(item, open, animated = false) {
       const head = $(".cheat-head", item);
       const detail = $(".cheat-detail", item);
       if (!head || !detail) return;
+      if (open && !detail.dataset.loaded) {
+        const row = CHEAT[+item.dataset.group].rows[+item.dataset.row];
+        detail.innerHTML = renderCheatDetail(cheatDetailFor(row[0], row[1]));
+        detail.dataset.loaded = "1";
+        Icons.paint(detail);
+      }
       const shouldAnimate = animated && !prefersReducedMotion() && typeof detail.animate === "function";
       const previous = detailAnimations.get(detail);
       const wasHidden = detail.hidden;
@@ -461,17 +507,26 @@
         animation.cancel();
       };
     }
-    $$("#cheatBody .cheat-item").forEach((item) => {
-      $(".cheat-head", item).addEventListener("click", () => {
-        setCheatOpen(item, $(".cheat-head", item).getAttribute("aria-expanded") !== "true", true);
-      });
+    // 事件委托：一组条目只需一个监听器，重新渲染时随容器一起释放。
+    $("#cheatBody").addEventListener("click", (event) => {
+      const head = event.target.closest(".cheat-head");
+      if (head) {
+        const item = head.closest(".cheat-item");
+        pendingItems.delete(item); // 不覆盖用户对单条条目的最新操作。
+        setCheatOpen(item, head.getAttribute("aria-expanded") !== "true", true);
+      }
     });
-    $("#cheatExpandAll").addEventListener("click", () => $$("#cheatBody .cheat-item").forEach((it) => setCheatOpen(it, true)));
-    $("#cheatCollapseAll").addEventListener("click", () => $$("#cheatBody .cheat-item").forEach((it) => setCheatOpen(it, false)));
+    $("#cheatExpandAll").addEventListener("click", () => openInBatches($$("#cheatBody .cheat-item")));
+    $("#cheatCollapseAll").addEventListener("click", () => {
+      cancelBatch();
+      $$("#cheatBody .cheat-item").forEach((it) => setCheatOpen(it, false));
+    });
 
     $("#cheatSearch").addEventListener("input", (e) => {
       const kw = e.target.value.trim().toLowerCase();
       let count = 0;
+      const matches = [];
+      cancelBatch();
       $$("#cheatBody .cheat-group").forEach((grp) => {
         let anyVisible = false;
         $$(".cheat-item", grp).forEach((item) => {
@@ -480,11 +535,12 @@
           if (hit) {
             anyVisible = true;
             count++;
-            if (kw) setCheatOpen(item, true);
+            if (kw) matches.push(item);
           }
         });
         grp.style.display = anyVisible ? "" : "none";
       });
+      if (kw) openInBatches(matches);
       const status = $("#cheatSearchStatus");
       status.hidden = !kw;
       status.textContent = count ? "找到 " + count + " 条相关内容" : "没有找到相关内容，换个关键词试试。";
@@ -777,15 +833,30 @@
   let cjReady = null;
   function ensureCJ() {
     if (cjReady) return cjReady;
+    // 运行器第一次使用时才下载环境；失败后清理脚本，允许用户重试。
     cjReady = (async () => {
-      const start = Date.now();
-      while (typeof cheerpjInit === "undefined" && Date.now() - start < 15000) {
-        await new Promise((r) => setTimeout(r, 300));
+      if (typeof window.cheerpjInit !== "function") {
+        await new Promise((resolve, reject) => {
+          const script = document.createElement("script");
+          script.src = "https://cdn.jsdelivr.net/npm/cheerpj3@3.0.2/dist/cheerpj.js";
+          script.async = true;
+          const timer = setTimeout(() => finish(false), 15000);
+          function finish(ok) {
+            clearTimeout(timer);
+            script.onload = script.onerror = null;
+            if (!ok || typeof window.cheerpjInit !== "function") {
+              script.remove();
+              reject(new Error("NO_CJ"));
+            } else resolve();
+          }
+          script.onload = () => finish(true);
+          script.onerror = () => finish(false);
+          document.head.appendChild(script);
+        });
       }
-      if (typeof cheerpjInit === "undefined") throw new Error("NO_CJ");
-      await cheerpjInit();
+      await window.cheerpjInit();
       return true;
-    })();
+    })().catch((error) => { cjReady = null; throw error; });
     return cjReady;
   }
   function extractMainClass(src) {
@@ -989,8 +1060,12 @@
         const [ci, ii] = copyLib.dataset.copyLib.split("::").map(Number);
         copyText(CODE_LIB[ci].items[ii].code); return;
       }
-      const copyBtn = t.closest("[data-copy]");
-      if (copyBtn) { copyText(codeStore[copyBtn.dataset.copy]); return; }
+      const copyBtn = t.closest("[data-copy-code]");
+      if (copyBtn) {
+        const code = $("pre code", copyBtn.closest(".code-block"));
+        if (code) copyText(code.textContent);
+        return;
+      }
       const stageBtn = t.closest("[data-stage]");
       if (stageBtn) {
         showView("learn", { keepScroll: true });

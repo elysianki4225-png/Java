@@ -1,0 +1,40 @@
+/* 主题切换只在用户主动切换时启用；首屏和普通交互不承担全站过渡开销。 */
+:root { --hero-base: #edf1ff; }
+[data-theme="dark"] { --hero-base: #293653; }
+
+/* 渐变本身不可插值：保留固定的光泽层，仅过渡底色。 */
+body, [data-theme="dark"] body {
+  background-image: radial-gradient(ellipse 60% 420px at 85% 0%, rgba(120, 150, 220, .10), transparent 75%);
+}
+.hero, [data-theme="dark"] .hero {
+  background-color: var(--hero-base);
+  background-image: linear-gradient(112deg, rgba(255, 255, 255, .12), transparent 58%, rgba(116, 208, 198, .07));
+}
+.nav-rail .nav-item--active {
+  background-color: var(--md-sys-color-primary-container);
+  background-image: linear-gradient(100deg, transparent, rgba(255, 255, 255, .06));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* 只针对使用主题色的组件，而不是让整棵 DOM 都生成动画。 */
+  :root.theme-changing :where(
+    body, .top-app-bar, .nav-rail, .bottom-nav, .site-footer, .hero,
+    .hero::before, .hero::after, .hero__eyebrow, .hero-link, .hero h1 em,
+    .home-intro .eyebrow, .hero-note, .card, .progress-summary, .checkin-panel,
+    .tool-card, .tool-card__icon, .stage-card, .stage-number, .progress-percent,
+    .day-pip, .nav-item, .nav-item .icon, .icon-button, .filled-button,
+    .tonal-button, .outlined-button, .chip-button, .copy-btn, .text-action,
+    .lesson-row, .lesson-row__check, .callout, .tag, .quiz, .quiz__opt,
+    .search-drawer, .search-result, .translator-out, .table-wrap, th, td,
+    .cheat-item, .cheat-head, .cheat-detail, .cheat-sec h4, .code-block,
+    .code-block__bar, .playground__out, .playground__editor, input, select, textarea,
+    h1, h2, h3, h4, p, a, .muted, .icon, .eyebrow, .home-intro__meta,
+    .section-hint, .home-section-description, .stage-card small, .tool-card small,
+    .progress-label, .progress-summary p, .cheat-short, .tok-key, .tok-str,
+    .tok-com, .tok-num, .tok-type
+  ) {
+    transition-property: color, background-color, border-color, box-shadow, fill, stroke, opacity, transform;
+    transition-duration: 250ms;
+    transition-timing-function: ease;
+  }
+}
