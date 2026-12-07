@@ -284,7 +284,7 @@ const stageData = [
   ]}
 ];
 
-function makeLesson(item) {
+export function makeLesson(item) {
   const terms = item.terms.map(([term, meaning]) => [term, meaning]);
   return {
     id: item.id, title: item.title, level: item.level, duration: item.level === '进阶' ? '15 分钟' : '10 分钟', summary: item.summary,

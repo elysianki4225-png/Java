@@ -20,6 +20,7 @@
   <link rel="stylesheet" href="assets/css/style.css" />
   <link rel="stylesheet" href="assets/css/cheatsheet.css" />
   <link rel="stylesheet" href="assets/css/theme-transition.css" />
+  <link rel="stylesheet" href="assets/css/study-pet.css?v=4" />
   <link rel="stylesheet" href="assets/css/browser-polish.css" />
   <link rel="stylesheet" href="assets/css/playground.css" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='14' fill='%234264ce'/%3E%3Cpath d='m18 15-9 9 9 9m12-18 9 9-9 9M27 11 21 37' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
@@ -31,13 +32,22 @@
       <span class="icon" data-icon="menu"></span>
     </button>
     <div class="top-app-bar__title">
-      <span class="brand-logo" data-icon="code"></span>
-      <div class="brand-text">
-        <strong>前端学习手册</strong>
-        <small>FRONTEND LEARNING HANDBOOK</small>
-      </div>
+      <details class="track-switch" id="trackSwitch">
+        <summary aria-label="切换学习方向"><span class="brand-logo" data-icon="code"></span><span class="brand-text"><strong id="trackName">前端学习手册</strong><small>学习方向 · 点击切换</small></span><span class="track-chevron" aria-hidden="true">⌄</span></summary>
+        <div class="track-menu" aria-label="选择学习方向">
+          <p>选择学习方向</p>
+          <button type="button" data-track="frontend" aria-current="true"><strong>前端开发</strong><small>HTML · CSS · JavaScript</small></button>
+          <button type="button" data-track="java"><strong>Java</strong><small>从基础语法到面向对象</small></button>
+          <button type="button" data-track="c"><strong>C 语言</strong><small>从编译运行到指针</small></button>
+          <button type="button" data-track="python"><strong>Python</strong><small>从第一行代码到文件</small></button>
+          <button type="button" data-track="rust"><strong>Rust</strong><small>所有权与安全基础</small></button>
+          <button type="button" data-track="go"><strong>Go</strong><small>服务与并发基础</small></button>
+          <button type="button" data-track="ai"><strong>AI 编程</strong><small>辅助编程与验证</small></button>
+        </div>
+      </details>
     </div>
     <div class="top-app-bar__actions">
+      <button class="language-toggle" id="languageToggle" type="button" aria-label="切换简体或繁体">繁體</button>
       <a href="recovery.html" class="recovery-link" title="恢复网站" aria-label="恢复网站">恢复</a>
       <button class="icon-button" id="searchButton" aria-label="搜索" aria-controls="searchDrawer" aria-expanded="false">
         <span class="icon" data-icon="search"></span>
@@ -79,6 +89,7 @@
       <span class="icon" data-icon="compass"></span>
       <span class="nav-label">学习路线</span>
     </button>
+    <button class="nav-item" data-view="guides"><span class="icon" data-icon="book"></span><span class="nav-label">资源与发展</span></button>
     <button class="nav-item" data-view="about">
       <span class="icon" data-icon="info"></span>
       <span class="nav-label">关于</span>
@@ -106,6 +117,7 @@
     <div class="view" id="view-translator" hidden></div>
     <div class="view" id="view-playground" hidden></div>
     <div class="view" id="view-roadmap" hidden></div>
+    <div class="view" id="view-guides" hidden></div>
     <div class="view" id="view-about" hidden></div>
   </main>
 
@@ -124,8 +136,8 @@
   <div class="snackbar" id="snackbar" role="status" hidden></div>
 
   <footer class="site-footer">
-    <p>前端学习手册 · HTML · CSS · JavaScript</p>
-    <p class="muted">从理解第一行代码开始，逐步练习、构建和分享你的网页。</p>
+    <p>学习手册 · 从零开始，持续实践</p>
+    <p class="muted">从理解第一行代码开始，按自己的节奏练习与探索。</p>
   </footer>
 
   <!-- 现代浏览器原生 ES 模块入口；也可使用 Vite 构建。 -->

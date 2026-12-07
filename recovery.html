@@ -7,14 +7,15 @@
 :root { color-scheme: light dark; font: 16px/1.65 system-ui, sans-serif; } body { margin: 0; padding: max(28px, env(safe-area-inset-top)) 20px; background: light-dark(#f3f5fb,#151b27); color: light-dark(#1b2740,#e2e8f5); } main { max-width: 640px; margin: 5vh auto; padding: clamp(22px,5vw,38px); border: 1px solid light-dark(#d7ddeb,#39445a); border-radius: 20px; background: light-dark(white,#222b3b); } h1 { font-size: 1.6rem; line-height: 1.3; } p,li { color: light-dark(#4c5b76,#bdc9df); } .warning { padding: 14px 18px; border-radius: 12px; background: light-dark(#fff0ed,#4a292a); color: light-dark(#8b2920,#ffcec5); } label { display: block; font-weight: 600; margin-top: 20px; } input { display: block; box-sizing: border-box; width: 100%; margin: 8px 0 16px; min-height: 44px; padding: 10px; border: 1px solid #8291aa; border-radius: 10px; font: inherit; } button,a { display: inline-block; border: 0; border-radius: 10px; padding: 10px 18px; font: inherit; font-weight: 650; cursor: pointer; } button { background: #b3261e; color: white; } button:disabled { opacity: .5; cursor: not-allowed; } a { color: light-dark(#3457bc,#aec5ff); text-decoration: none; } #status { overflow-wrap: anywhere; } :focus-visible { outline: 3px solid #6686ee; outline-offset: 3px; }
 </style>
 </head>
-<body><main><a href="./">← 返回网站</a><h1>恢复网站</h1><p>如果网站因本机数据异常无法正常使用，可以从这个独立页面清除本站数据并重新开始。此操作不能修复服务器故障、错误的部署或浏览器本身的问题。</p><div class="warning"><strong>请先备份！此操作不可撤销。</strong><br>会删除本浏览器中练习场的全部项目和文件、学习进度、打卡、主题以及旧版练习草稿；不会清除其他网站的数据。其他设备的数据不受影响。</div><ol><li>如果仍能打开练习场，先逐个导出需要保留的项目。</li><li>关闭其他打开本网站的标签页，避免数据被占用或重新写入。</li><li>在下方输入“恢复网站”，再点击按钮。完成后返回首页。</li></ol><label for="confirmation">请输入“恢复网站”确认</label><input id="confirmation" autocomplete="off" type="text"><button id="reset" disabled>清除数据并恢复</button><p id="status" role="status" aria-live="polite"></p></main>
+<body><main><button id="languageToggle" type="button" style="float:right;background:transparent;color:inherit;border:1px solid">繁體</button><a href="./">← 返回网站</a><h1>恢复网站</h1><p>如果网站因本机数据异常无法正常使用，可以从这个独立页面清除本站数据并重新开始。此操作不能修复服务器故障、错误的部署或浏览器本身的问题。</p><div class="warning"><strong>请先备份！此操作不可撤销。</strong><br>会删除本浏览器中练习场的全部项目和文件、所有学习方向的进度、方向选择、打卡、主题、简繁偏好、桌宠设置以及旧版练习草稿；不会清除其他网站的数据。其他设备的数据不受影响。</div><ol><li>如果仍能打开练习场，先逐个导出需要保留的项目。</li><li>关闭其他打开本网站的标签页，避免数据被占用或重新写入。</li><li>在下方输入“恢复网站”，再点击按钮。完成后返回首页。</li></ol><label for="confirmation">请输入“恢复网站”确认</label><input id="confirmation" autocomplete="off" type="text"><button id="reset" disabled>清除数据并恢复</button><p id="status" role="status" aria-live="polite"></p></main>
 <script>
 (() => {
   const input = document.getElementById('confirmation'), button = document.getElementById('reset'), status = document.getElementById('status');
   let running = false;
-  input.addEventListener('input', () => { button.disabled = running || input.value !== '恢复网站'; });
+  const confirmed = () => input.value === '恢复网站' || input.value === '恢復網站';
+  input.addEventListener('input', () => { button.disabled = running || !confirmed(); });
   button.addEventListener('click', () => {
-    if (running || input.value !== '恢复网站') return;
+    if (running || !confirmed()) return;
     running = true; button.disabled = true; status.textContent = '正在清除本地项目…';
     try {
       const request = indexedDB.deleteDatabase('frontend-playground-projects');
@@ -22,11 +23,11 @@
       request.onerror = () => { status.textContent = '清除失败，请检查浏览器的存储权限后重试。'; running = false; button.disabled = false; };
       request.onsuccess = () => {
         try {
-          for (const key of ['frontend_learned', 'frontend_checkin', 'frontend_theme', 'frontend_playground_v2', 'frontend_playground_active_project']) localStorage.removeItem(key);
+          for (const key of ['frontend_learned', 'frontend_checkin', 'frontend_theme', 'frontend_playground_v2', 'frontend_playground_active_project', 'java_learned', 'c_learned', 'python_learned', 'rust_learned', 'go_learned', 'ai_learned', 'learning_track', 'display_language', 'study_pet']) localStorage.removeItem(key);
           status.textContent = '恢复完成。本机项目和学习数据已清除，可以返回首页重新开始。'; input.disabled = true;
         } catch { status.textContent = '项目已清除，但其他设置清除失败。请检查浏览器存储权限，或在浏览器的网站设置中清除本站数据。'; }
       };
     } catch { status.textContent = '无法访问浏览器存储。请检查存储权限后重试。'; running = false; button.disabled = false; }
   });
 })();
-</script></body></html>
+</script><script type="module">import { initLanguage } from "./assets/js/core/language.js"; initLanguage();</script></body></html>

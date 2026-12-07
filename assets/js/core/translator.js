@@ -1,8 +1,7 @@
-import { ERRORS } from "../content.js";
 import { Icons } from "../icons.js";
 import { $, $$, esc } from "./dom.js";
 
-function renderTranslator() {
+function renderTranslator(ERRORS) {
   const examples = ERRORS.slice(0, 6).map((e, i) =>
     '<button class="chip-button example-err" data-err="' + i + '"><span class="icon" data-icon="bug"></span>' + esc(e.name) + "</button>").join("");
 
@@ -11,7 +10,7 @@ function renderTranslator() {
     '<p class="muted">粘贴完整报错信息，查看常见原因与处理建议。</p>' +
     '<div class="translator-grid">' +
       '<div><div class="field"><label>把报错贴在这里（可整段粘贴）：</label>' +
-        '<textarea id="errInput" placeholder="例如：TypeError: Cannot read properties of null"></textarea></div>' +
+        '<textarea id="errInput" placeholder="例如：粘贴完整报错信息"></textarea></div>' +
         '<button class="filled-button" id="errBtn"><span class="icon" data-icon="translate"></span>翻译这段报错</button>' +
         '<div style="margin-top:12px"><strong>常见报错，点一下自动填入：</strong><div class="filter-bar" style="margin-top:6px">' + examples + "</div></div>" +
       "</div>" +
@@ -19,14 +18,14 @@ function renderTranslator() {
     "</div>";
   Icons.paint($("#view-translator"));
 
-  $("#errBtn").addEventListener("click", () => translateError($("#errInput").value));
+  $("#errBtn").addEventListener("click", () => translateError($("#errInput").value, ERRORS));
   $$(".example-err").forEach((b) => b.addEventListener("click", () => {
     $("#errInput").value = ERRORS[+b.dataset.err].name + ": (示例报错，粘贴完整报错可帮助定位)";
-    translateError($("#errInput").value);
+    translateError($("#errInput").value, ERRORS);
   }));
 }
 
-function translateError(text) {
+function translateError(text, ERRORS) {
   const out = $("#errOut");
   if (!text || !text.trim()) { out.innerHTML = '<h4><span class="icon" data-icon="warning"></span>还没内容</h4><p class="muted">请先把报错粘贴到左边框里。</p>'; Icons.paint(out); return; }
   const low = text.toLowerCase();
@@ -48,8 +47,8 @@ function translateError(text) {
   } else {
     html += '<div class="card card--outlined" style="padding:14px"><p>没匹配到具体类型，先看看这几个通用排错思路：</p>' +
       '<ul style="margin:6px 0 0">' +
-      "<li>先看 Console 的错误名称和提示，再点击文件名与行号。</li>" +
-      "<li>使用 Network 面板检查请求地址、状态码和响应。</li>" +
+      "<li>先看错误名称和提示，再检查对应的文件与行号。</li>" +
+      "<li>检查运行环境、文件路径和输入是否符合示例要求。</li>" +
       "<li>是不是少了分号 <code>;</code> 或括号 <code>()</code> <code>{}</code> 没成对？</li>" +
       "<li>是不是把中文标点当成英文用了？</li>" +
       "<li>把那一行贴到「速查表」或本页搜索，往往能找到对应解释。</li>" +

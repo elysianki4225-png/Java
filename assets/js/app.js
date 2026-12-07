@@ -1,7 +1,11 @@
 import { Icons } from "./icons.js";
-import { STAGES, CODE_LIB, GLOSSARY } from "./content.js";
+import { localDateKey } from "./core/date.js";
+import * as frontend from "./content.js";
 import { $, $$, esc, LS, prefersReducedMotion } from "./core/dom.js";
 import { codeBlock } from "./core/syntax.js";
+import { initLanguage, normalizeSearch } from "./core/language.js";
+import { renderGuides } from "./content/guides.js";
+import { initStudyPet } from "./core/study-pet.js";
 import { initTheme } from "./core/theme.js";
 import { renderCheat } from "./core/cheatsheet.js";
 import { renderTranslator } from "./core/translator.js";
@@ -24,13 +28,48 @@ import { renderPlayground, disposePlayground } from "./core/playground.js";
     animation.onfinish = () => { if (viewAnimation === animation) viewAnimation = null; };
   }
 
-  /* ---------- 状态 ---------- */
-  let learned = new Set(LS.get("frontend_learned", []));
+  /* ---------- 学习方向与独立进度 ---------- */
+  const TRACKS = {
+    frontend: { label: '前端', title: '前端学习手册', key: 'frontend_learned', meta: 'HTML / CSS / JAVASCRIPT', file: 'INDEX.HTML', code: ['<h1>你好，世界！</h1>', '<p>从这里开始。</p>', '<button>开始学习</button>'], result: '你好，世界！', command: '在练习场编辑 index.html 并运行预览。' },
+    java: { label: 'Java', title: 'Java 学习手册', key: 'java_learned', meta: 'JAVA / JDK / IDEA', file: 'MAIN.JAVA', code: ['public class Main {', '  public static void main(String[] args) {', '    System.out.println("你好，世界！");', '  }', '}'], result: '你好，世界！', command: '在本机安装 JDK，保存为 Main.java；运行 javac Main.java，再运行 java Main。' },
+    c: { label: 'C 语言', title: 'C 语言学习手册', key: 'c_learned', meta: 'C / COMPILER / MEMORY', file: 'MAIN.C', code: ['#include <stdio.h>', 'int main(void) {', '  puts("Hello, world!");', '  return 0;', '}'], result: 'Hello, world!', command: '在本机安装 C 编译器，将代码保存为 main.c，编译后运行。' },
+    rust: { label: 'Rust', title: 'Rust 学习手册', key: 'rust_learned', meta: 'RUST / CARGO / OWNERSHIP', file: 'MAIN.RS', code: ['fn main() {', '    println!("Hello, Rust!");', '}'], result: 'Hello, Rust!', command: '安装 Rust 工具链，在本机使用 rustc 或 Cargo 编译运行。' },
+    go: { label: 'Go', title: 'Go 学习手册', key: 'go_learned', meta: 'GO / MODULES / CONCURRENCY', file: 'MAIN.GO', code: ['package main', 'import "fmt"', 'func main() {', '    fmt.Println("Hello, Go!")', '}'], result: 'Hello, Go!', command: '安装 Go 工具链，在本机用 go run main.go 运行。' },
+    ai: { label: 'AI 编程', title: 'AI 编程学习手册', key: 'ai_learned', meta: 'AI / PROMPTS / VERIFICATION', file: 'PROMPT.TXT', code: ['请解释什么是变量。', '给出一个例子，', '并说明如何验证。'], result: '检查、运行、验证', command: '本站不连接 AI 服务；使用第三方工具前先了解隐私、权限与费用。' },
+    python: { label: 'Python', title: 'Python 学习手册', key: 'python_learned', meta: 'PYTHON / SCRIPT / DATA', file: 'HELLO.PY', code: ['name = "世界"', 'print("你好，" + name + "！")'], result: '你好，世界！', command: '在本机安装 Python 3，将代码保存为 hello.py，再用 python hello.py 运行。' }
+  };
+  let trackId = 'frontend', data = frontend, STAGES = data.STAGES, CODE_LIB = data.CODE_LIB, GLOSSARY = data.GLOSSARY;
+  let learned = readProgress(TRACKS[trackId].key);
   let state = { view: "home", stageId: null, lessonId: null };
-
-  const ALL_LESSONS = [];
-  STAGES.forEach((s) => s.lessons.forEach((l) => ALL_LESSONS.push(Object.assign({ stageId: s.id, stageTitle: s.title }, l))));
-  const TOTAL = ALL_LESSONS.length;
+  let ALL_LESSONS = [], TOTAL = 0;
+  function readProgress(key) { const stored = LS.get(key, []); return new Set(Array.isArray(stored) ? stored : []); }
+  function indexLessons() {
+    ALL_LESSONS = STAGES.flatMap(s => s.lessons.map(l => Object.assign({ stageId: s.id, stageTitle: s.title }, l)));
+    TOTAL = ALL_LESSONS.length;
+  }
+  indexLessons();
+  async function selectTrack(id) {
+    if (!TRACKS[id] || id === trackId) { $('#trackSwitch').open = false; return; }
+    const menu = $('#trackSwitch');
+    if (menu.dataset.loading) return;
+    menu.dataset.loading = 'true';
+    try {
+      const next = id === 'frontend' ? frontend : id === 'java' ? (await import('./content/java/index.js')).track : ['c', 'python'].includes(id) ? (await import('./content/programming.js')).tracks[id] : (await import('./content/expanded-tracks.js')).tracks[id];
+      if (state.view === 'playground' && !disposePlayground()) { snack('请先保存练习场的修改，再切换方向'); return; }
+      trackId = id; data = next; STAGES = data.STAGES; CODE_LIB = data.CODE_LIB; GLOSSARY = data.GLOSSARY;
+      learned = readProgress(TRACKS[id].key); indexLessons(); lessonSearchIndex = null;
+      state.stageId = null; state.lessonId = null; LS.set('learning_track', id);
+      $('#trackName').textContent = TRACKS[id].title;
+      document.title = TRACKS[id].title + ' · 从零开始到进阶';
+      document.querySelectorAll('[data-view=playground]').forEach(button => { button.hidden = id !== 'frontend'; });
+      document.querySelectorAll('[data-track]').forEach(button => button.setAttribute('aria-current', String(button.dataset.track === id)));
+      closeSearch(false); closeNav(false);
+      const restoreFocus = menu.open && menu.contains(document.activeElement);
+      menu.open = false; if (restoreFocus) menu.querySelector('summary').focus();
+      showView('home');
+    } catch (error) { snack('学习内容加载失败，请检查网络后重试'); console.error(error); }
+    finally { delete menu.dataset.loading; }
+  }
 
   /* ---------- 提示条 ---------- */
   let snackTimer, snackHideTimer, snackFrame;
@@ -63,7 +102,7 @@ import { renderPlayground, disposePlayground } from "./core/playground.js";
     if (disposeCheatView) { disposeCheatView(); disposeCheatView = null; }
     if (state.view === "playground" && !disposePlayground()) return;
     state.view = view;
-    ["home", "learn", "codelib", "cheatsheet", "translator", "playground", "roadmap", "about"].forEach((v) => {
+    ["home", "learn", "codelib", "cheatsheet", "translator", "playground", "roadmap", "guides", "about"].forEach((v) => {
       $("#view-" + v).hidden = v !== view;
     });
     setActiveNav(view);
@@ -71,16 +110,26 @@ import { renderPlayground, disposePlayground } from "./core/playground.js";
     if (view === "home") renderHome();
     if (view === "learn") renderLearn();
     if (view === "codelib") renderCodelib();
-    if (view === "cheatsheet") disposeCheatView = renderCheat();
-    if (view === "translator") renderTranslator();
+    if (view === "cheatsheet") disposeCheatView = renderCheat({ ...data, label: TRACKS[trackId].label });
+    if (view === "translator") renderTranslator(data.ERRORS);
     if (view === "playground") renderPlayground();
     if (view === "roadmap") renderRoadmap();
+    if (view === "guides") $("#view-guides").innerHTML = renderGuides(trackId, TRACKS[trackId].label);
     if (view === "about") renderAbout();
     animateView($("#view-" + view));
   }
 
   /* ---------- 首页 ---------- */
   function renderHome() {
+    const track = TRACKS[trackId];
+    function highlightHero(line) {
+      const token = /("(?:[^"\\]|\\.)*"|<\/?[a-z][a-z0-9]*|\b(?:public|class|static|void|int|return|def|print|puts|include)\b)/gi;
+      return line.split(token).map(part => {
+        const escaped = esc(part);
+        return part.startsWith('"') ? '<i>' + escaped + '</i>' : /^(?:<\/?[a-z]|public$|class$|static$|void$|int$|return$|def$|print$|puts$|include$)/i.test(part) ? '<b>' + escaped + '</b>' : escaped;
+      }).join('');
+    }
+    const heroLines = track.code.map((line, i) => '<span class="line-num">' + String(i + 1).padStart(2, '0') + '</span><span>' + highlightHero(line) + '</span>').join('');
     const done = ALL_LESSONS.filter((lesson) => learned.has(lesson.id)).length;
     const pct = TOTAL ? Math.round(done / TOTAL * 100) : 0;
     const stagesHtml = STAGES.map((s, i) => {
@@ -94,36 +143,44 @@ import { renderPlayground, disposePlayground } from "./core/playground.js";
       ["cheatsheet", "layers", "速查表", "语法忘了？点开就能查"],
       ["codelib", "code", "代码库", "照着例子，动手练习"],
       ["translator", "translate", "报错翻译", "把报错换成容易懂的话"],
-      ["playground", "terminal", "前端练习场", "边写边看网页效果"]
+      ...(trackId === "frontend" ? [["playground", "terminal", "前端练习场", "边写边看网页效果"]] : []),
+      ["guides", "book", "资源与发展", "课程、工具与就业观察"]
     ].map((tool) => '<button class="tool-card" data-view="' + tool[0] + '"><span class="tool-card__icon icon" data-icon="' + tool[1] + '"></span><span><strong>' + tool[2] + '</strong><small>' + tool[3] + '</small></span><span class="tool-card__arrow icon" data-icon="chevronRight"></span></button>').join("");
 
     $("#view-home").innerHTML =
-      '<div class="home-intro"><span class="eyebrow"><span class="status-dot"></span> 你的前端学习工作台</span><span class="home-intro__meta">HTML <span> / </span> CSS <span> / </span> JAVASCRIPT</span></div>' +
+      '<div class="home-intro"><span class="eyebrow"><span class="status-dot"></span> 你的' + esc(track.label) + '学习工作台</span><span class="home-intro__meta">' + esc(track.meta) + '</span></div>' +
       '<section class="hero">' +
-        '<div class="hero__content"><span class="hero__eyebrow">从零开始 · 一步一步来</span><h1>学前端，<br><em>从看懂第一行开始。</em></h1>' +
+        '<div class="hero__content"><span class="hero__eyebrow">从零开始 · 一步一步来</span><h1>学' + esc(track.label) + '，<br><em>从看懂第一行开始。</em></h1>' +
         '<p>不用着急，也不需要基础。跟着课程学、照着例子练，遇到不懂的地方随时查。</p>' +
         '<div class="hero__cta"><button class="filled-button" data-view="learn"><span class="icon" data-icon="book"></span>开始学习 <span class="icon" data-icon="chevronRight"></span></button>' +
         '<button class="hero-link" data-view="cheatsheet">先看看速查表 <span aria-hidden="true">↗</span></button></div>' +
         '<div class="hero__foot"><span>零基础友好</span><span>逐行讲解</span><span>随学随查</span></div></div>' +
-        '<div class="hero__visual" aria-hidden="true"><div class="hero-code"><div class="hero-code__top"><span class="code-dots"><i></i><i></i><i></i></span><span>第一张网页</span><span>INDEX.HTML</span></div><div class="hero-code__body"><span class="line-num">01</span><span>&lt;<b>h1</b>&gt;你好，世界！&lt;/<b>h1</b>&gt;</span><span class="line-num">02</span><span>&lt;<b>p</b>&gt;从这里开始。&lt;/<b>p</b>&gt;</span><span class="line-num">03</span><span>&lt;<b>button</b>&gt;开始学习&lt;/<b>button</b>&gt;</span></div><div class="hero-code__result"><span>浏览器预览</span><strong>你好，世界！</strong></div></div><div class="hero-note"><span class="icon" data-icon="sparkles"></span><span><strong>从这里出发</strong><small>每一小步都算数</small></span></div></div>' +
+        '<div class="hero__visual" aria-hidden="true"><div class="hero-code"><div class="hero-code__top"><span class="code-dots"><i></i><i></i><i></i></span><span>第一段代码</span><span>' + esc(track.file) + '</span></div><div class="hero-code__body">' + heroLines + '</div><div class="hero-code__result"><span>运行结果示意</span><strong>' + esc(track.result) + '</strong></div></div><div class="hero-note"><span class="icon" data-icon="sparkles"></span><span><strong>从这里出发</strong><small>每一小步都算数</small></span></div></div>' +
       '</section>' +
       '<div class="home-section-heading"><div><span class="eyebrow">YOUR PROGRESS</span><h2>你的学习进度</h2></div><span class="section-hint">进度保存在当前浏览器</span></div>' +
       '<section class="home-progress"><div class="progress-summary"><div class="progress-summary__top"><div><span class="progress-label">课程完成情况</span><div class="progress-count">' + done + '<span> / ' + TOTAL + ' 课</span></div></div><span class="progress-percent">' + pct + '%</span></div><div class="progress-track" role="progressbar" aria-label="课程完成进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><span style="width:' + pct + '%"></span></div><p>每学完一课，记得点击“我学会啦”。</p></div><div class="checkin-panel">' + renderCheckinCard() + '</div></section>' +
-      '<div class="home-section-heading"><div><span class="eyebrow">QUICK ACCESS</span><h2>常用工具</h2></div><button class="text-action" data-view="playground">打开前端练习场 <span aria-hidden="true">↗</span></button></div>' +
+      '<div class="home-section-heading"><div><span class="eyebrow">QUICK ACCESS</span><h2>常用工具</h2></div><button class="text-action" data-view="guides">查看资源与发展 <span aria-hidden="true">↗</span></button></div>' +
       '<section class="tools-grid" aria-label="常用工具">' + tools + '</section>' +
       '<div class="home-section-heading"><div><span class="eyebrow">LEARNING PATH</span><h2>学习路线</h2></div><button class="text-action" data-view="learn">查看全部课程 <span aria-hidden="true">→</span></button></div>' +
-      '<p class="home-section-description">从阶段零开始，按照自己的节奏，慢慢往前走。</p><section class="stages-grid" aria-label="学习路线">' + stagesHtml + '</section>';
+      '<p class="home-section-description">从第一个阶段开始，按照自己的节奏，慢慢往前走。</p><section class="stages-grid" aria-label="学习路线">' + stagesHtml + '</section>';
     Icons.paint($("#view-home"));
   }
 
+  function readCheckin() {
+    const saved = LS.get('frontend_checkin', null);
+    return {
+      streak: saved && Number.isSafeInteger(saved.streak) && saved.streak >= 0 ? saved.streak : 0,
+      last: saved && typeof saved.last === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(saved.last) ? saved.last : null
+    };
+  }
   function renderCheckinCard() {
-    const data = LS.get("frontend_checkin", { streak: 0, last: null });
-    const today = new Date().toISOString().slice(0, 10);
+    const data = readCheckin();
+    const today = localDateKey(new Date());
     const checked = data.last === today;
     const days = [];
     for (let i = 6; i >= 0; i--) {
       const d = new Date(); d.setDate(d.getDate() - i);
-      const key = d.toISOString().slice(0, 10);
+      const key = localDateKey(d);
       days.push('<div class="day-pip ' + (key === data.last ? "on" : "") + '">' + d.getDate() + "</div>");
     }
     return '<div class="streak-card"><div class="streak-num">' + (checked ? data.streak : data.streak) + '</div>' +
@@ -134,9 +191,9 @@ import { renderPlayground, disposePlayground } from "./core/playground.js";
       "</div>";
   }
   function doCheckin() {
-    const data = LS.get("frontend_checkin", { streak: 0, last: null });
-    const today = new Date().toISOString().slice(0, 10);
-    const y = new Date(); y.setDate(y.getDate() - 1); const yKey = y.toISOString().slice(0, 10);
+    const data = readCheckin();
+    const today = localDateKey(new Date());
+    const y = new Date(); y.setDate(y.getDate() - 1); const yKey = localDateKey(y);
     if (data.last === today) return;
     data.streak = data.last === yKey ? data.streak + 1 : 1;
     data.last = today;
@@ -163,8 +220,8 @@ import { renderPlayground, disposePlayground } from "./core/playground.js";
 
     $("#view-learn").innerHTML =
       '<div class="section-title"><span class="icon" data-icon="book"></span><h2>课程总览（详细版）</h2></div>' +
-      '<p class="muted">从认识网页到现代前端工程，按顺序学习。每课包含概念、关键词、代码拆解、动手练习、注意事项与小测验；进度保存在当前浏览器。</p>' +
-      '<div class="callout callout--tip" style="margin-bottom:16px"><span class="icon" data-icon="bulb"></span><div><strong>学习顺序：</strong>先认识网页，再学 HTML 结构、CSS 样式和 JavaScript 交互，之后进入网络、框架与工程实践。</div></div>' +
+      '<p class="muted">从零开始，按顺序学习 ' + esc(TRACKS[trackId].label) + '。每课包含概念、关键词、代码拆解、动手练习、注意事项与小测验；进度保存在当前浏览器。</p>' +
+      '<div class="callout callout--tip" style="margin-bottom:16px"><span class="icon" data-icon="bulb"></span><div><strong>运行前提：</strong>' + esc(TRACKS[trackId].command) + '</div></div>' +
       stagesHtml;
     Icons.paint($("#view-learn"));
   }
@@ -205,9 +262,9 @@ import { renderPlayground, disposePlayground } from "./core/playground.js";
           '<button class="filled-button" data-learn="' + lessonId + '">' +
             (done ? '<span class="icon" data-icon="check"></span> 已学会（点取消）' : '<span class="icon" data-icon="school"></span> 我学会啦') +
           "</button>" +
-          '<button class="tonal-button" data-view="playground"><span class="icon" data-icon="play"></span>打开前端练习场</button>' +
+          (trackId === 'frontend' ? '<button class="tonal-button" data-view="playground"><span class="icon" data-icon="play"></span>打开前端练习场</button>' : '') +
         "</div>" +
-        '<div class="callout callout--tip" style="margin-top:14px"><span class="icon" data-icon="bulb"></span><div>可在练习场尝试 HTML、CSS 和普通 JavaScript；需要工具链或服务器的示例，请按课内说明在自己的项目中运行。</div></div>' +
+        '<div class="callout callout--tip" style="margin-top:14px"><span class="icon" data-icon="bulb"></span><div>' + esc(TRACKS[trackId].command) + '</div></div>' +
       "</div>" +
       '<div class="lesson-body">' + sections + "</div>" + quizHtml + navHtml;
     Icons.paint($("#view-learn"));
@@ -260,7 +317,7 @@ import { renderPlayground, disposePlayground } from "./core/playground.js";
 
   function toggleLearned(id) {
     if (learned.has(id)) learned.delete(id); else learned.add(id);
-    LS.set("frontend_learned", Array.from(learned));
+    LS.set(TRACKS[trackId].key, Array.from(learned));
     // 重新渲染当前课程页
     const lesson = ALL_LESSONS.find((l) => l.id === id);
     if (lesson) openLesson(lesson.stageId, id);
@@ -284,13 +341,17 @@ import { renderPlayground, disposePlayground } from "./core/playground.js";
     }).join("");
 
     $("#view-codelib").innerHTML =
-      '<div class="section-title"><span class="icon" data-icon="code"></span><h2>代码库（复制即用）</h2></div>' +
-      '<p class="muted">示例与课程同步，可复制并参照课程说明运行；部分示例需要自己的项目或服务端。</p>' +
+      '<div class="section-title"><span class="icon" data-icon="code"></span><h2>代码库（示例）</h2></div>' +
+      '<p class="muted">示例与课程同步，请根据课程说明运行。' + esc(TRACKS[trackId].command) + '</p>' +
       cats;
     Icons.paint($("#view-codelib"));
   }
 
   function renderRoadmap() {
+    if (trackId !== 'frontend') {
+      $('#view-roadmap').innerHTML = '<div class="section-title"><span class="icon" data-icon="compass"></span><h2>' + esc(TRACKS[trackId].label) + '学习路线</h2></div><p class="muted">先准备运行环境，再按阶段学习和练习。进度只保存在当前浏览器。</p><div class="card card--outlined">' + STAGES.map((stage, i) => '<h3>' + String(i + 1).padStart(2, '0') + ' · ' + esc(stage.title) + '</h3><p>' + stage.lessons.length + ' 节课：' + esc(stage.lessons.map(lesson => lesson.title).join('、')) + '</p>').join('') + '<button class="filled-button" data-view="learn">查看完整课程</button></div>';
+      Icons.paint($('#view-roadmap')); return;
+    }
     $("#view-roadmap").innerHTML =
       '<div class="section-title"><span class="icon" data-icon="compass"></span><h2>学习路线与项目建议</h2></div>' +
       '<p class="muted">从小项目开始，将结构、样式与交互连起来。每一步都不需要一次记住所有知识。</p>' +
@@ -303,16 +364,14 @@ import { renderPlayground, disposePlayground } from "./core/playground.js";
     Icons.paint($("#view-roadmap"));
   }
   function renderAbout() {
-    $("#view-about").innerHTML =
-      '<div class="section-title"><span class="icon" data-icon="info"></span><h2>关于前端学习手册</h2></div>' +
-      '<div class="card card--outlined"><h3>从零开始，逐步实践</h3><p>这里有 ' + STAGES.length + ' 个阶段、' + TOTAL + ' 节课程，覆盖网页结构、样式、交互与进阶工程实践。每课包含概念、例子、拆解、练习与小测验。</p>' +
-      '<p>学习进度、打卡和主题保存在当前浏览器，不会自动同步。前端进度与之前的网站学习记录分开保存。</p>' +
-      '<p>练习场适合受信任的短代码，支持 TypeScript 的语法转换，但不做类型检查；框架、网络接口和多文件项目需要在自己的开发环境运行。</p>' +
-      '<button class="outlined-button" id="resetProgress">重置前端学习进度</button></div>';
+    const track = TRACKS[trackId];
+    const mobileQQ = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const qqLink = mobileQQ ? 'mqqwpa://im/chat?chat_type=wpa&amp;uin=3847857197&amp;version=1&amp;src_type=web&amp;web_src=wpa.qq.com' : 'tencent://message/?uin=3847857197&amp;site=qq&amp;menu=yes';
+    $("#view-about").innerHTML = '<div class="section-title"><span class="icon" data-icon="info"></span><h2>关于' + esc(track.title) + '</h2></div>' +
+      '<div class="card card--outlined"><h3>从零开始，逐步实践</h3><p>当前方向有 ' + STAGES.length + ' 个阶段、' + TOTAL + ' 节课程。每个方向的学习进度单独保存在当前浏览器。</p><p>' + esc(track.command) + '</p><p>前端练习场仅支持网页代码，不运行 Java、C、Python、Rust 或 Go。项目、学习进度和主题不会自动同步，请定期备份项目。</p><button class="outlined-button" id="resetProgress">重置当前方向学习进度</button></div>' +
+      '<div class="card card--outlined site-contact"><h3>联系站长</h3><p>QQ：<a class="qq-direct" href="' + qqLink + '">3847857197</a> <span class="muted">（点击尝试唤起 QQ）</span> · <a href="https://wpa.qq.com/msgrd?v=3&amp;uin=3847857197&amp;site=qq&amp;menu=yes" target="_blank" rel="noopener noreferrer">网页方式</a></p><p>邮箱：<a href="mailto:mask16467@gmail.com">mask16467@gmail.com</a></p><p class="muted">如果无法唤起 QQ，请试试网页方式、手动搜索号码或使用邮箱；临时会话取决于 QQ 和浏览器设置。</p></div>';
     Icons.paint($("#view-about"));
-    $("#resetProgress").addEventListener("click", () => {
-      learned = new Set(); LS.set("frontend_learned", []); snack("前端学习进度已重置"); renderAbout();
-    });
+    $("#resetProgress").addEventListener("click", () => { learned = new Set(); LS.set(track.key, []); snack(track.label + "学习进度已重置"); renderAbout(); });
   }
 
   let navTrigger = null;
@@ -357,7 +416,7 @@ import { renderPlayground, disposePlayground } from "./core/playground.js";
     $("#scrim").classList.add("show");
     $("#searchInput").value = "";
     $("#searchStatus").textContent = "";
-    $("#searchResults").innerHTML = '<p class="muted" style="padding:8px">输入关键词，例如：HTML、布局、事件、异步……</p>';
+    $("#searchResults").innerHTML = '<p class="muted" style="padding:8px">搜索当前方向的课程、代码和术语。</p>';
   }
   function closeSearch(restoreFocus = true) {
     if (!searchOpen) return;
@@ -388,7 +447,7 @@ import { renderPlayground, disposePlayground } from "./core/playground.js";
   // 首次搜索时生成索引，以后输入只做匹配，避免每次重复拼接全部课程内容。
   let lessonSearchIndex;
   function doSearch(kw) {
-    kw = kw.trim().toLowerCase();
+    kw = normalizeSearch(kw.trim()).toLowerCase();
     const box = $("#searchResults");
     if (!kw) { box.innerHTML = ""; $("#searchStatus").textContent = ""; return; }
     const res = [];
@@ -502,6 +561,9 @@ import { renderPlayground, disposePlayground } from "./core/playground.js";
       }
     });
 
+    $('#trackSwitch').addEventListener('click', e => { const button = e.target.closest('[data-track]'); if (button) selectTrack(button.dataset.track); });
+    document.addEventListener('pointerdown', e => { if (!$('#trackSwitch').contains(e.target)) $('#trackSwitch').open = false; });
+    $('#trackSwitch').addEventListener('keydown', e => { if (e.key === 'Escape' && $('#trackSwitch').open) { e.preventDefault(); $('#trackSwitch').open = false; $('#trackSwitch summary').focus(); } });
     $("#searchInput").addEventListener("input", (e) => doSearch(e.target.value));
     $("#menuButton").addEventListener("click", openNav);
     $("#mobileMore").addEventListener("click", openNav);
@@ -536,10 +598,14 @@ import { renderPlayground, disposePlayground } from "./core/playground.js";
   /* ---------- 启动 ---------- */
   function init() {
     initTheme();
+    initLanguage();
+    initStudyPet();
     bindGlobal();
     // 给导航项加 data-view（HTML 已写，但确保）
     Icons.paint(document);
     showView("home");
+    const saved = LS.get('learning_track', 'frontend');
+    if (TRACKS[saved] && saved !== 'frontend') selectTrack(saved);
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);

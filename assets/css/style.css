@@ -760,3 +760,37 @@ body {
   .filled-button:active, .tonal-button:active, .outlined-button:active, .chip-button:active, .icon-button:active, .copy-btn:active, .nav-item:active, .tool-card:active, .stage-card:active, .quiz__opt:active,
   .tool-card:hover, .stage-card:hover, .tool-card:hover .tool-card__icon, .tool-card:hover .tool-card__arrow, .stage-card:hover > .icon, .nav-rail .nav-item:hover .icon { transform: none !important; }
 }
+
+/* 学习方向使用站内菜单；背景倾斜，文字层始终不做几何变换。 */
+.track-switch { position: relative; min-width: 0; }
+.track-switch summary { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 4px; border-radius: 12px; cursor: pointer; list-style: none; }
+.track-switch summary::-webkit-details-marker { display: none; }
+.track-switch summary:hover, .track-switch[open] summary { background: var(--md-sys-color-surface-container-high); }
+.track-chevron { color: var(--md-sys-color-on-surface-variant); font-size: .9rem; }
+.track-menu { position: absolute; z-index: 100; left: 0; top: calc(100% + 8px); width: min(270px, calc(100vw - 32px)); padding: 8px; border: 1px solid var(--md-sys-color-outline-variant); border-radius: 16px; background: var(--md-sys-color-surface); box-shadow: 0 16px 36px rgb(20 30 55 / .2); }
+.track-menu p { margin: 5px 10px 6px; color: var(--md-sys-color-on-surface-variant); font-size: .72rem; font-weight: 600; }
+.track-menu button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 49px; padding: 9px 10px; border: 0; border-radius: 10px; background: transparent; color: var(--md-sys-color-on-surface); font: inherit; text-align: left; cursor: pointer; }
+.track-menu button:hover, .track-menu button:focus-visible { background: var(--md-sys-color-surface-container-high); }
+.track-menu button[aria-current="true"] { background: var(--md-sys-color-primary-container); color: var(--md-sys-color-primary); }
+.track-menu button strong { font-size: .85rem; white-space: nowrap; }
+.track-menu button small { color: var(--md-sys-color-on-surface-variant); font-size: .68rem; text-align: right; }
+.hero__visual { animation-name: hero-opacity-enter; }
+@keyframes hero-opacity-enter { from { opacity: 0; } to { opacity: 1; } }
+.hero-code { position: relative; isolation: isolate; overflow: visible; background: transparent; border: 0; box-shadow: none; transform: none; }
+.hero-code::before { content: ''; position: absolute; inset: 0; z-index: -1; border: 1px solid rgba(255,255,255,.13); border-radius: 17px; background: #222d46; box-shadow: 0 28px 56px rgba(37,54,93,.22), 0 8px 18px rgba(37,54,93,.12); transform: none; transition: box-shadow 240ms var(--motion-out); }
+.hero-code__body { overflow-x: auto; white-space: pre; }
+@media (hover: hover) and (pointer: fine) {
+  .hero-code:hover { box-shadow: none; }
+  .hero-code:hover::before { transform: none; box-shadow: 0 32px 64px rgba(37,54,93,.25), 0 10px 22px rgba(37,54,93,.13); }
+}
+@media (prefers-reduced-motion: reduce) { .hero-code::before, .hero-code:hover::before { transform: none; transition: none; } }
+@media (max-width: 600px) { .track-switch summary { gap: 6px; } .track-menu { width: min(270px, calc(100vw - 55px)); } .track-menu button { min-height: 48px; } }
+
+/* 资源页以折叠面板控制信息密度。 */
+.guide-panel { border: 1px solid var(--outline-variant, #d9dce3); border-radius: 16px; margin: 14px 0; padding: 0 20px; }
+.guide-panel summary { cursor: pointer; font-weight: 700; padding: 18px 0; }
+.guide-panel > div { padding: 0 0 18px; line-height: 1.75; }
+.guide-panel li { margin: 8px 0; }
+.guide-links a { overflow-wrap: anywhere; }
+.language-toggle { border: 1px solid var(--outline-variant, #d9dce3); background: transparent; color: inherit; border-radius: 20px; padding: 7px 10px; cursor: pointer; white-space: nowrap; }
+.track-menu { max-height: min(70vh, 600px); overflow-y: auto; }
