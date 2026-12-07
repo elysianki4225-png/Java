@@ -29,7 +29,7 @@ try {
         await page.waitForSelector('#petCharacter');
         for (const view of ['home', 'learn', 'codelib', 'cheatsheet', 'translator', 'playground', 'roadmap', 'guides', 'about']) {
           await page.evaluate(view => document.querySelector(`#navRail [data-view="${view}"]`).click(), view);
-          const overflow = await page.evaluate(() => ({ width: innerWidth, scroll: document.documentElement.scrollWidth, elements: [...document.querySelectorAll('body *')].filter(el => { const r = el.getBoundingClientRect(); return r.width && (r.right > innerWidth + 1 || r.left < -1); }).slice(0, 12).map(el => ({ tag: el.tagName, class: el.className?.baseVal ?? el.className, id: el.id, right: el.getBoundingClientRect().right })) }));
+          const overflow = await page.evaluate(() => ({ width: innerWidth, scroll: document.documentElement.scrollWidth, elements: [...document.querySelectorAll('body *')].filter(el => { const r = el.getBoundingClientRect(); return r.width && r.right > innerWidth + 1; }).sort((a, b) => b.getBoundingClientRect().right - a.getBoundingClientRect().right).slice(0, 12).map(el => ({ tag: el.tagName, class: el.className?.baseVal ?? el.className, id: el.id, right: el.getBoundingClientRect().right })) }));
           assert.ok(overflow.scroll <= overflow.width + 1, `${name} ${viewport.width} ${view} overflow: ${JSON.stringify(overflow)}`);
         }
         if (viewport.width === 1280) {
