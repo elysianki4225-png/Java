@@ -29,7 +29,8 @@ try {
         await page.waitForSelector('#petCharacter');
         for (const view of ['home', 'learn', 'codelib', 'cheatsheet', 'translator', 'playground', 'roadmap', 'guides', 'about']) {
           await page.evaluate(view => document.querySelector(`#navRail [data-view="${view}"]`).click(), view);
-          assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true, `${name} ${viewport.width} ${view} overflow`);
+          const overflow = await page.evaluate(() => ({ width: innerWidth, scroll: document.documentElement.scrollWidth, elements: [...document.querySelectorAll('body *')].filter(el => { const r = el.getBoundingClientRect(); return r.width && (r.right > innerWidth + 1 || r.left < -1); }).slice(0, 12).map(el => ({ tag: el.tagName, class: el.className?.baseVal ?? el.className, id: el.id, right: el.getBoundingClientRect().right })) }));
+          assert.ok(overflow.scroll <= overflow.width + 1, `${name} ${viewport.width} ${view} overflow: ${JSON.stringify(overflow)}`);
         }
         if (viewport.width === 1280) {
           for (let i = 0; i < 3; i++) {
