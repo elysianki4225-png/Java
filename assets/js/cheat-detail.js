@@ -122,3 +122,5 @@ const CHEAT_DETAIL = {
   "get / set / add / remove": { what: "get 读，set 写，add 加，remove 删。", how: "对象.getXxx() / setXxx(值) / add(值) / remove(值)", parts: [["get","读"],["set","写"],["add","加"],["remove","删"]], example: "import java.util.ArrayList;\n\npublic class Main {\n    public static void main(String[] args) {\n        ArrayList<String> l = new ArrayList<>();\n        l.add(\"苹果\");\n        System.out.println(l.get(0));\n        l.remove(\"苹果\");\n        System.out.println(l);\n    }\n}", idea: "粘贴运行。", result: "苹果\n[]", pitfalls: ["下标从0","add/get/remove 别混"] },
   "true / false / null": { what: "true 真，false 假，null 空。", how: "boolean 只能 true/false；对象可以是 null。", parts: [["true","真"],["false","假"],["null","空：没有东西"]], example: "void main() {\n    boolean b = true;\n    IO.println(b);\n    String s = null;\n    IO.println(s == null);\n}", idea: "粘贴运行。", result: "true\ntrue", pitfalls: ["true/false 全小写","null 对着调用会空指针"] }
 };
+
+export { CHEAT_DETAIL };

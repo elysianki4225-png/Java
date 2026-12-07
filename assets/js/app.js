@@ -1,3 +1,12 @@
+import { Icons } from "./icons.js";
+import { STAGES, CODE_LIB, GLOSSARY, VERSIONS, GENIUS } from "./content.js";
+import { $, $$, esc, LS, prefersReducedMotion } from "./core/dom.js";
+import { codeBlock } from "./core/syntax.js";
+import { initTheme } from "./core/theme.js";
+import { renderCheat } from "./core/cheatsheet.js";
+import { renderTranslator } from "./core/translator.js";
+import { runJava } from "./core/java-runner.js";
+
 /* =========================================================
    全站交互逻辑
    - 主题（亮/暗）切换与记忆
@@ -8,18 +17,6 @@
    ========================================================= */
 (function () {
   "use strict";
-
-  /* ---------- 小工具 ---------- */
-  const $ = (s, r) => (r || document).querySelector(s);
-  const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
-  const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-
-  const LS = {
-    get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
-    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
-  };
-
-  const prefersReducedMotion = () => window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   // 进入动画只装饰内容，不延迟页面或交互；连续切换时取消旧动画。
   let viewAnimation;
@@ -42,42 +39,6 @@
   STAGES.forEach((s) => s.lessons.forEach((l) => ALL_LESSONS.push(Object.assign({ stageId: s.id, stageTitle: s.title }, l))));
   const TOTAL = ALL_LESSONS.length;
 
-  /* ---------- 代码高亮（简易词法） ---------- */
-  const JAVA_KW = new Set(("public private protected static final void int double float long short byte char boolean " +
-    "class interface extends implements new if else for while do switch case default break continue return " +
-    "import package this super try catch finally throw throws abstract enum record var null true false " +
-    "instanceof yield synchronized volatile transient native strictfp const goto").split(" "));
-  const JAVA_TYPE = new Set(("String System Scanner ArrayList HashMap List Map Set Integer Double Float Long " +
-    "Boolean Character Object Math LocalDate LocalTime LocalDateTime Path Paths Files Period Duration Stream " +
-    "Optional Runnable Thread Executor Executors Random StringBuilder").split(" "));
-
-  function highlightJava(code) {
-    let out = "", i = 0; const n = code.length;
-    while (i < n) {
-      const c = code[i];
-      if (c === "/" && code[i + 1] === "/") { let j = code.indexOf("\n", i); if (j < 0) j = n; out += '<span class="tok-com">' + esc(code.slice(i, j)) + "</span>"; i = j; continue; }
-      if (c === "/" && code[i + 1] === "*") { let j = code.indexOf("*/", i + 2); j = j < 0 ? n : j + 2; out += '<span class="tok-com">' + esc(code.slice(i, j)) + "</span>"; i = j; continue; }
-      if (c === '"') { let j = i + 1; while (j < n && code[j] !== '"') { if (code[j] === "\\") j++; j++; } j = Math.min(j + 1, n); out += '<span class="tok-str">' + esc(code.slice(i, j)) + "</span>"; i = j; continue; }
-      if (c === "'") { let j = i + 1; while (j < n && code[j] !== "'") { if (code[j] === "\\") j++; j++; } j = Math.min(j + 1, n); out += '<span class="tok-str">' + esc(code.slice(i, j)) + "</span>"; i = j; continue; }
-      if (/[0-9]/.test(c) || (c === "." && /[0-9]/.test(code[i + 1] || ""))) { let j = i + 1; while (j < n && /[0-9._a-fA-FxX]/.test(code[j])) j++; out += '<span class="tok-num">' + esc(code.slice(i, j)) + "</span>"; i = j; continue; }
-      if (/[A-Za-z_$]/.test(c)) { let j = i + 1; while (j < n && /[A-Za-z0-9_$]/.test(code[j])) j++; const w = code.slice(i, j);
-        if (JAVA_KW.has(w)) out += '<span class="tok-key">' + w + "</span>";
-        else if (JAVA_TYPE.has(w)) out += '<span class="tok-type">' + w + "</span>";
-        else out += esc(w); i = j; continue; }
-      out += esc(c); i++;
-    }
-    return out;
-  }
-
-  function codeBlock(code, lang, cap) {
-    return '<div class="code-block">' +
-      '<div class="code-block__bar"><span class="lang">' + (lang || "java") + '</span>' +
-      '<button class="copy-btn" data-copy-code><span class="icon" data-icon="copy"></span>复制</button></div>' +
-      '<pre><code>' + highlightJava(code) + "</code></pre>" +
-      (cap ? '<div class="code-block__bar" style="background:transparent;border-top:1px solid var(--md-sys-color-outline-variant)"><span>' + esc(cap) + "</span></div>" : "") +
-      "</div>";
-  }
-
   /* ---------- 提示条 ---------- */
   let snackTimer, snackHideTimer, snackFrame;
   function snack(msg) {
@@ -94,96 +55,6 @@
       el.classList.remove("show");
       snackHideTimer = setTimeout(() => (el.hidden = true), prefersReducedMotion() ? 0 : 200);
     }, 2200);
-  }
-
-  /* ---------- 主题 ---------- */
-  function applyTheme(t) {
-    document.documentElement.setAttribute("data-theme", t);
-    const ic = $("#themeToggle .icon");
-    if (ic) { ic.dataset.icon = t === "dark" ? "sun" : "moon"; delete ic.dataset.painted; }
-    LS.set("java_theme", t);
-    Icons.paint($("#themeToggle"));
-  }
-  let themeTimer;
-  let themeTransition;
-  let themeRequest = 0;
-  function initTheme() {
-    const saved = LS.get("java_theme", null);
-    const sysDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-    let requestedTheme = saved || (sysDark ? "dark" : "light");
-    applyTheme(requestedTheme);
-    const root = document.documentElement;
-    const button = $("#themeToggle");
-    function clearThemeReveal() {
-      root.classList.remove("theme-reveal");
-      root.style.removeProperty("--theme-origin-x");
-      root.style.removeProperty("--theme-origin-y");
-      root.style.removeProperty("--theme-radius");
-    }
-
-    // 不支持 View Transitions 时沿用颜色过渡；动画结束或兜底超时后清理。
-    document.body.addEventListener("transitionend", (event) => {
-      if (event.target === document.body && event.propertyName === "background-color") {
-        clearTimeout(themeTimer);
-        root.classList.remove("theme-changing");
-      }
-    });
-    button.addEventListener("click", () => {
-      requestedTheme = requestedTheme === "dark" ? "light" : "dark";
-      const nextTheme = requestedTheme;
-      const request = ++themeRequest;
-      clearTimeout(themeTimer);
-      if (themeTransition) {
-        themeTransition.skipTransition();
-        themeTransition = null;
-      }
-      root.classList.remove("theme-changing");
-
-      if (prefersReducedMotion()) {
-        clearThemeReveal();
-        applyTheme(nextTheme);
-        return;
-      }
-      if (typeof document.startViewTransition === "function") {
-        const rect = button.getBoundingClientRect();
-        const x = rect.left + rect.width / 2;
-        const y = rect.top + rect.height / 2;
-        const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
-        root.style.setProperty("--theme-origin-x", x + "px");
-        root.style.setProperty("--theme-origin-y", y + "px");
-        root.style.setProperty("--theme-radius", Math.ceil(radius) + "px");
-        root.classList.add("theme-reveal");
-        let transition;
-        try {
-          transition = document.startViewTransition(() => {
-            // 被更晚的点击取代时，旧回调不能覆盖新主题。
-            if (request === themeRequest) applyTheme(nextTheme);
-          });
-        } catch (error) {
-          // 某些嵌入环境可能暴露 API 却拒绝启动，仍需保证主题可切换。
-          clearThemeReveal();
-          root.classList.add("theme-changing");
-          getComputedStyle(document.body).backgroundColor;
-          applyTheme(nextTheme);
-          themeTimer = setTimeout(() => root.classList.remove("theme-changing"), 1000);
-          return;
-        }
-        themeTransition = transition;
-        transition.ready.catch(() => {}); // 被快速点击中断时 ready 可能拒绝。
-        const finish = () => {
-          if (themeTransition !== transition) return;
-          themeTransition = null;
-          clearThemeReveal();
-        };
-        transition.finished.then(finish, finish);
-      } else {
-        clearThemeReveal();
-        root.classList.add("theme-changing");
-        getComputedStyle(document.body).backgroundColor;
-        applyTheme(nextTheme);
-        themeTimer = setTimeout(() => root.classList.remove("theme-changing"), 1000);
-      }
-    });
   }
 
   /* ---------- 导航 ---------- */
@@ -206,7 +77,7 @@
     if (view === "home") renderHome();
     if (view === "learn") renderLearn();
     if (view === "codelib") renderCodelib();
-    if (view === "cheatsheet") renderCheat();
+    if (view === "cheatsheet") disposeCheatView = renderCheat();
     if (view === "translator") renderTranslator();
     if (view === "generator") renderGenerator();
     if (view === "genius") renderGenius();
@@ -250,16 +121,6 @@
       '<div class="home-section-heading"><div><span class="eyebrow">LEARNING PATH</span><h2>学习路线</h2></div><button class="text-action" data-view="learn">查看全部课程 <span aria-hidden="true">→</span></button></div>' +
       '<p class="home-section-description">从阶段零开始，按照自己的节奏，慢慢往前走。</p><section class="stages-grid" aria-label="学习路线">' + stagesHtml + '</section>';
     Icons.paint($("#view-home"));
-  }
-
-  function heroArt() {
-    return '<svg viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg">' +
-      '<circle cx="100" cy="100" r="80" fill="currentColor" opacity="0.15"/>' +
-      '<rect x="55" y="55" width="90" height="90" rx="14" fill="currentColor" opacity="0.9"/>' +
-      '<path d="M100 70c-12 0-20 6-20 16 0 4 1 7 2 10l-7 22c-2 6 2 12 8 12h34c6 0 10-6 8-12l-7-22c1-3 2-6 2-10 0-10-8-16-20-16z" fill="#fff"/>' +
-      '<circle cx="90" cy="92" r="3.5" fill="currentColor"/><circle cx="110" cy="92" r="3.5" fill="currentColor"/>' +
-      '<path d="M92 104c3 3 13 3 16 0" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>' +
-      '</svg>';
   }
 
   function renderCheckinCard() {
@@ -436,228 +297,7 @@
     Icons.paint($("#view-codelib"));
   }
 
-  /* ---------- 速查表（点开每个都有详细说明） ---------- */
-  function cheatDetailFor(code, short) {
-    if (typeof CHEAT_DETAIL !== "undefined" && CHEAT_DETAIL[code]) return CHEAT_DETAIL[code];
-    return {
-      what: short,
-      how: "公式：" + code,
-      parts: [[code, short]],
-      example: code,
-      idea: "粘贴到 main 里，点绿色三角运行，看底部 Run 窗输出。",
-      result: "（运行后看输出）",
-      pitfalls: ["少分号会报错", "中文标点要换英文"]
-    };
-  }
-  function cheatDetailText(d) {
-    return [d.what, d.how, d.idea, d.result, (d.parts || []).map((x) => x.join(" ")).join(" "), (d.pitfalls || []).join(" ")].join(" ").toLowerCase();
-  }
-  // 仅为展开的条目构建详情，避免进入速查表时一次创建数千个节点。
-  function renderCheatDetail(d) {
-    const partsHtml = (d.parts || []).map((x) =>
-      "<tr><td><code>" + esc(x[0]) + "</code></td><td>" + esc(x[1]) + "</td></tr>").join("");
-    const pitfallsHtml = (d.pitfalls || []).map((x) => "<li>" + esc(x) + "</li>").join("");
-    return '<div class="cheat-sec"><h4>这是什么</h4><p>' + esc(d.what) + "</p></div>" +
-      '<div class="cheat-sec"><h4>怎么用（拼句子公式）</h4><p>' + esc(d.how) + "</p></div>" +
-      '<div class="cheat-sec"><h4>符号拆分（每个符号什么意思）</h4><div class="table-wrap"><table><tbody>' + partsHtml + "</tbody></table></div></div>" +
-      '<div class="cheat-sec"><h4>完整能跑的例子（复制到 IDEA 就能用）</h4>' + codeBlock(d.example, d.lang || "java", "完整例子") + "</div>" +
-      '<div class="cheat-sec"><h4>在 IDEA 2026.3.1 里怎么做</h4><p>' + esc(d.idea) + "</p></div>" +
-      '<div class="cheat-sec"><h4>运行结果长什么样</h4>' + codeBlock(d.result, "bash", "运行结果") + "</div>" +
-      '<div class="cheat-sec"><h4>初学者避坑</h4><ul>' + pitfallsHtml + "</ul></div>";
-  }
-  function renderCheat() {
-    const groups = CHEAT.map((g, gi) => {
-      const items = g.rows.map((r, ri) => {
-        const d = cheatDetailFor(r[0], r[1]);
-        const searchText = (g.group + " " + r[0] + " " + r[1] + " " + d.example + " " + cheatDetailText(d)).toLowerCase();
-        return '<div class="cheat-item" data-group="' + gi + '" data-row="' + ri + '" data-search="' + esc(searchText) + '">' +
-          '<button class="cheat-head" aria-expanded="false" aria-controls="cheat-detail-' + gi + '-' + ri + '">' +
-            '<code>' + esc(r[0]) + '</code><span class="cheat-short">' + esc(r[1]) + '</span>' +
-            '<span class="icon cheat-arrow" data-icon="chevronDown"></span></button>' +
-          '<div class="cheat-detail" id="cheat-detail-' + gi + '-' + ri + '" hidden></div></div>';
-      }).join("");
-      return '<div class="cheat-group"><div class="section-title"><span class="icon" data-icon="' + g.icon + '"></span><h2>' + esc(g.group) + '</h2><span class="tag">' + g.rows.length + " 条 · 点开看详解</span></div>" +
-        '<div class="cheat-list">' + items + "</div></div>";
-    }).join("");
-
-    $("#view-cheatsheet").innerHTML =
-      '<div class="section-title cheat-page-title"><span class="icon" data-icon="layers"></span><h2>Java 速查表</h2></div>' +
-      '<p class="muted">按关键词查找语法或工具，展开条目查看用法、示例、IDEA 操作与注意事项。</p>' +
-      '<div class="filter-bar cheat-toolbar">' +
-        '<input type="search" id="cheatSearch" aria-label="搜索速查表" placeholder="搜索语法、关键词或符号，例如 for、分号">' +
-        '<button class="chip-button" id="cheatExpandAll"><span class="icon" data-icon="chevronDown"></span>全部展开</button>' +
-        '<button class="chip-button" id="cheatCollapseAll"><span class="icon" data-icon="chevronRight"></span>全部收起</button>' +
-      "</div>" +
-      '<p id="cheatSearchStatus" class="cheat-search-status muted" role="status" hidden></p>' +
-      '<div id="cheatBody">' + groups + "</div>";
-    Icons.paint($("#view-cheatsheet"));
-
-    // 单条展开才播放过渡；批量创建分帧完成，避免阻塞输入。
-    const detailAnimations = new WeakMap();
-    let batchFrame = null;
-    let pendingItems = new Set();
-    function cancelBatch() {
-      if (batchFrame !== null) cancelAnimationFrame(batchFrame);
-      batchFrame = null;
-      pendingItems.clear();
-    }
-    function openInBatches(items) {
-      cancelBatch();
-      pendingItems = new Set(items);
-      function nextBatch() {
-        batchFrame = null;
-        for (let i = 0; i < 6 && pendingItems.size; i++) {
-          const item = pendingItems.values().next().value;
-          pendingItems.delete(item);
-          setCheatOpen(item, true);
-        }
-        if (pendingItems.size) batchFrame = requestAnimationFrame(nextBatch);
-      }
-      nextBatch();
-    }
-    disposeCheatView = () => {
-      cancelBatch();
-      $("#view-cheatsheet").replaceChildren();
-    };
-    function setCheatOpen(item, open, animated = false) {
-      const head = $(".cheat-head", item);
-      const detail = $(".cheat-detail", item);
-      if (!head || !detail) return;
-      if (open && !detail.dataset.loaded) {
-        const row = CHEAT[+item.dataset.group].rows[+item.dataset.row];
-        detail.innerHTML = renderCheatDetail(cheatDetailFor(row[0], row[1]));
-        detail.dataset.loaded = "1";
-        Icons.paint(detail);
-      }
-      const shouldAnimate = animated && !prefersReducedMotion() && typeof detail.animate === "function";
-      const previous = detailAnimations.get(detail);
-      const wasHidden = detail.hidden;
-      const fromHeight = shouldAnimate && !wasHidden ? detail.getBoundingClientRect().height : 0;
-      const fromOpacity = previous ? getComputedStyle(detail).opacity : (wasHidden ? 0 : 1);
-      if (previous) { previous.cancel(); detailAnimations.delete(detail); }
-      head.setAttribute("aria-expanded", open ? "true" : "false");
-      item.classList.toggle("open", open);
-      if (!open && detail.contains(document.activeElement)) head.focus();
-      detail.inert = !open;
-      if (!shouldAnimate) {
-        detail.hidden = !open;
-        detail.style.overflow = "";
-        return;
-      }
-      detail.hidden = false;
-      detail.style.overflow = "hidden";
-      const targetHeight = open ? detail.scrollHeight + 1 : 0;
-      const animation = detail.animate([
-        { height: fromHeight + "px", opacity: fromOpacity },
-        { height: targetHeight + "px", opacity: open ? 1 : 0 }
-      ], { duration: open ? 200 : 150, easing: open ? "cubic-bezier(.2, .8, .2, 1)" : "cubic-bezier(.4, 0, 1, 1)", fill: "both" });
-      detailAnimations.set(detail, animation);
-      animation.onfinish = () => {
-        if (detailAnimations.get(detail) !== animation) return;
-        detailAnimations.delete(detail);
-        detail.hidden = !open;
-        detail.style.overflow = "";
-        animation.cancel();
-      };
-    }
-    // 事件委托：一组条目只需一个监听器，重新渲染时随容器一起释放。
-    $("#cheatBody").addEventListener("click", (event) => {
-      const head = event.target.closest(".cheat-head");
-      if (head) {
-        const item = head.closest(".cheat-item");
-        pendingItems.delete(item); // 不覆盖用户对单条条目的最新操作。
-        setCheatOpen(item, head.getAttribute("aria-expanded") !== "true", true);
-      }
-    });
-    $("#cheatExpandAll").addEventListener("click", () => openInBatches($$("#cheatBody .cheat-item")));
-    $("#cheatCollapseAll").addEventListener("click", () => {
-      cancelBatch();
-      $$("#cheatBody .cheat-item").forEach((it) => setCheatOpen(it, false));
-    });
-
-    $("#cheatSearch").addEventListener("input", (e) => {
-      const kw = e.target.value.trim().toLowerCase();
-      let count = 0;
-      const matches = [];
-      cancelBatch();
-      $$("#cheatBody .cheat-group").forEach((grp) => {
-        let anyVisible = false;
-        $$(".cheat-item", grp).forEach((item) => {
-          const hit = !kw || item.dataset.search.includes(kw);
-          item.style.display = hit ? "" : "none";
-          if (hit) {
-            anyVisible = true;
-            count++;
-            if (kw) matches.push(item);
-          }
-        });
-        grp.style.display = anyVisible ? "" : "none";
-      });
-      if (kw) openInBatches(matches);
-      const status = $("#cheatSearchStatus");
-      status.hidden = !kw;
-      status.textContent = count ? "找到 " + count + " 条相关内容" : "没有找到相关内容，换个关键词试试。";
-    });
-  }
-
   /* ---------- 报错翻译 ---------- */
-  function renderTranslator() {
-    const examples = ERRORS.slice(0, 6).map((e, i) =>
-      '<button class="chip-button example-err" data-err="' + i + '"><span class="icon" data-icon="bug"></span>' + esc(e.name) + "</button>").join("");
-
-    $("#view-translator").innerHTML =
-      '<div class="section-title"><span class="icon" data-icon="translate"></span><h2>报错翻译器</h2></div>' +
-      '<p class="muted">粘贴完整报错信息，查看常见原因与处理建议。</p>' +
-      '<div class="translator-grid">' +
-        '<div><div class="field"><label>把报错贴在这里（可整段粘贴）：</label>' +
-          '<textarea id="errInput" placeholder="例如：Exception in thread main java.lang.NullPointerException: Cannot invoke ..."></textarea></div>' +
-          '<button class="filled-button" id="errBtn"><span class="icon" data-icon="translate"></span>翻译这段报错</button>' +
-          '<div style="margin-top:12px"><strong>常见报错，点一下自动填入：</strong><div class="filter-bar" style="margin-top:6px">' + examples + "</div></div>" +
-        "</div>" +
-        '<div class="translator-out" id="errOut"><h4><span class="icon" data-icon="bulb"></span>翻译结果</h4><p class="muted">翻译结果会显示在这里。先粘一段报错，或点左边的常见报错试试。</p></div>' +
-      "</div>";
-    Icons.paint($("#view-translator"));
-
-    $("#errBtn").addEventListener("click", () => translateError($("#errInput").value));
-    $$(".example-err").forEach((b) => b.addEventListener("click", () => {
-      $("#errInput").value = "Exception in thread \"main\" " + ERRORS[+b.dataset.err].name + ": (示例报错文本，粘贴你自己的效果更好)";
-      translateError($("#errInput").value);
-    }));
-  }
-
-  function translateError(text) {
-    const out = $("#errOut");
-    if (!text || !text.trim()) { out.innerHTML = '<h4><span class="icon" data-icon="warning"></span>还没内容</h4><p class="muted">请先把报错粘贴到左边框里。</p>'; Icons.paint(out); return; }
-    const low = text.toLowerCase();
-
-    // 抽取异常类名
-    const m = text.match(/([A-Za-z]+Exception|[A-Za-z]+Error)/g) || [];
-    const found = ERRORS.filter((e) => e.keys.some((k) => low.includes(k)));
-
-    let html = '<h4><span class="icon" data-icon="bulb"></span>翻译结果</h4>';
-    if (m.length) html += '<p>检测到的异常类型：' + m.map((x) => '<span class="error-tag">' + esc(x) + "</span>").join("") + "</p>";
-
-    if (found.length) {
-      html += found.map((e) =>
-        '<div class="card card--outlined" style="margin-bottom:12px;padding:14px">' +
-        '<strong style="color:var(--md-sys-color-error)">' + esc(e.name) + "</strong>" +
-        '<p style="margin:8px 0">' + esc(e.human) + "</p>" +
-        '<div class="callout callout--tip" style="margin:0"><span class="icon" data-icon="check"></span><div><strong>怎么改：</strong>' + esc(e.fix) + "</div></div>" +
-        "</div>").join("");
-    } else {
-      html += '<div class="card card--outlined" style="padding:14px"><p>没匹配到具体类型，先看看这几个通用排错思路：</p>' +
-        '<ul style="margin:6px 0 0">' +
-        "<li>看报错最上面那行，找出异常名字（xxxException / xxxError）。</li>" +
-        "<li>看紧跟其后的“at 类名.方法(文件:行号)”，那就是出错位置。</li>" +
-        "<li>是不是少了分号 <code>;</code> 或括号 <code>()</code> <code>{}</code> 没成对？</li>" +
-        "<li>是不是把中文标点当成英文用了？</li>" +
-        "<li>把那一行贴到「速查表」或本页搜索，往往能找到对应解释。</li>" +
-        "</ul></div>";
-    }
-    out.innerHTML = html;
-    Icons.paint(out);
-  }
-
   /* ---------- 模板生成器 ---------- */
   const TEMPLATES = {
     hello: { label: "Hello World（打印一句话）", inputs: [], gen: () =>
@@ -705,6 +345,7 @@
       "</div>" +
       '<div id="genOut"></div>';
     Icons.paint($("#view-generator"));
+    $("#tplSelect").value = state.genTpl;
     buildTplInputs();
     $("#tplSelect").addEventListener("change", (e) => { state.genTpl = e.target.value; buildTplInputs(); });
     $("#genBtn").addEventListener("click", generateTpl);
@@ -880,77 +521,6 @@
     Icons.paint(out);
     $("#geniusRun").addEventListener("click", () => runInPlayground(code));
     $("#geniusAgain").addEventListener("click", () => { $("#geniusInput").focus(); });
-  }
-
-  /* ---------- 浏览器内运行 Java（CheerpJ） ---------- */
-  let cjReady = null;
-  function ensureCJ() {
-    if (cjReady) return cjReady;
-    // 运行器第一次使用时才下载环境；失败后清理脚本，允许用户重试。
-    cjReady = (async () => {
-      if (typeof window.cheerpjInit !== "function") {
-        await new Promise((resolve, reject) => {
-          const script = document.createElement("script");
-          script.src = "https://cdn.jsdelivr.net/npm/cheerpj3@3.0.2/dist/cheerpj.js";
-          script.async = true;
-          const timer = setTimeout(() => finish(false), 15000);
-          function finish(ok) {
-            clearTimeout(timer);
-            script.onload = script.onerror = null;
-            if (!ok || typeof window.cheerpjInit !== "function") {
-              script.remove();
-              reject(new Error("NO_CJ"));
-            } else resolve();
-          }
-          script.onload = () => finish(true);
-          script.onerror = () => finish(false);
-          document.head.appendChild(script);
-        });
-      }
-      await window.cheerpjInit();
-      return true;
-    })().catch((error) => { cjReady = null; throw error; });
-    return cjReady;
-  }
-  function extractMainClass(src) {
-    let m = src.match(/public\s+class\s+([A-Za-z_$][A-Za-z0-9_$]*)/);
-    if (m) return m[1];
-    m = src.match(/class\s+([A-Za-z_$][A-Za-z0-9_$]*)/);
-    return m ? m[1] : null;
-  }
-  async function runJava(source, outEl, statusEl) {
-    statusEl.textContent = "正在准备……";
-    let cls = extractMainClass(source);
-    if (!cls) {
-      outEl.innerHTML = '<span class="err">找不到可运行的类。请确保代码里有一个包含 `public static void main` 的类（建议类名 Main）。</span>';
-      statusEl.textContent = "无法运行";
-      return;
-    }
-    try {
-      statusEl.textContent = "首次运行需联网加载 Java 运行环境，稍等几秒……";
-      await ensureCJ();
-    } catch (e) {
-      outEl.innerHTML = '<span class="err">无法加载浏览器内的 Java 运行环境（CheerpJ）。\n请确认电脑已联网；或者把代码复制到本地 JDK 运行。\n（你依然可以随时复制本页任何代码。）</span>';
-      statusEl.textContent = "运行环境不可用";
-      return;
-    }
-    cheerpjAddStringFile("/app/" + cls + ".java", source);
-    const origLog = console.log, origErr = console.error, origWarn = console.warn;
-    const lines = [];
-    const sink = function () { lines.push(Array.prototype.map.call(arguments, String).join(" ")); };
-    console.log = sink; console.error = sink; console.warn = sink;
-    outEl.textContent = "";
-    statusEl.textContent = "运行中……";
-    try {
-      await cheerpjRunMain(cls, "/app/");
-    } catch (e) {
-      lines.push("运行出错：" + (e && e.message ? e.message : String(e)));
-    } finally {
-      console.log = origLog; console.error = origErr; console.warn = origWarn;
-    }
-    const txt = lines.join("\n");
-    outEl.textContent = txt || "（程序没有输出。如果用了 Scanner 读键盘，浏览器里无法输入，请改用不需要输入的例子。）";
-    statusEl.textContent = "运行完成";
   }
 
   /* ---------- 代码运行器（Playground） ---------- */

@@ -1607,3 +1607,6 @@ public class Main {
     }
   ]
 };
+
+// 数据模块由扩展模块显式导入，避免依赖全局变量。
+export { STAGES, CODE_LIB, CHEAT, GLOSSARY, VERSIONS, ERRORS, GENIUS };

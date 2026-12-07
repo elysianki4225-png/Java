@@ -5,8 +5,19 @@ const path = require('node:path');
 const { JSDOM, VirtualConsole } = require('jsdom');
 
 const root = path.join(__dirname, '..');
-const scripts = ['icons.js', 'data.js', 'nanny-new.js', 'nanny-extra.js', 'nanny-data.js', 'cheat-detail.js', 'app.js']
-  .map((file) => fs.readFileSync(path.join(root, 'assets/js', file), 'utf8')).join('\n');
+// Bundle the actual module graph for jsdom, which does not execute module scripts.
+const { buildSync } = require('esbuild');
+const scripts = buildSync({
+  stdin: {
+    contents: `import './assets/js/app.js';
+      import { CHEAT } from './assets/js/content.js';
+      import { CHEAT_DETAIL } from './assets/js/cheat-detail.js';
+      import { Icons } from './assets/js/icons.js';
+      window.__cheatMissing = CHEAT.flatMap(g => g.rows).filter(r => !CHEAT_DETAIL[r[0]]).map(r => r[0]);
+      window.__cheatIconMissing = CHEAT.filter(g => !Icons.has(g.icon)).map(g => g.icon);`,
+    resolveDir: root
+  }, bundle: true, write: false, format: 'iife', platform: 'browser'
+}).outputFiles[0].text;
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 async function waitUntil(condition, timeout = 3000) {
   const end = Date.now() + timeout;
@@ -31,7 +42,7 @@ async function setup(reducedMotion = false, beforeInit = () => {}) {
   let copied;
   Object.defineProperty(window.navigator, 'clipboard', { value: { writeText: async (text) => { copied = text; } } });
   beforeInit(window);
-  window.eval(scripts + "\nwindow.__cheatMissing = CHEAT.flatMap(g => g.rows).filter(r => !CHEAT_DETAIL[r[0]]).map(r => r[0]); window.__cheatIconMissing = CHEAT.filter(g => !Icons.has(g.icon)).map(g => g.icon);");
+  window.eval(scripts);
   return { dom, window, errors, copied: () => copied, $: (selector) => window.document.querySelector(selector) };
 }
 
@@ -222,5 +233,33 @@ test('速查详情快速反向操作会取消旧动画并延续当前透明度',
   closing.onfinish();
   assert.equal(detail.hidden, true);
   assert.equal(head.getAttribute('aria-expanded'), 'false');
+  app.dom.window.close();
+});
+
+test('课程进度持久化、各页面可导航，生成器选择与输入一致', async () => {
+  const app = await setup();
+  const { window, $ } = app;
+  $('#navRail [data-view="learn"]').click();
+  assert.equal(window.document.querySelectorAll('#view-learn .lesson-row').length, 57);
+  $('#view-learn .lesson-row').click();
+  const learnButton = $('#view-learn [data-learn]');
+  const lessonId = learnButton.dataset.learn;
+  learnButton.click();
+  assert.ok(JSON.parse(window.localStorage.getItem('java_learned')).includes(lessonId));
+  for (const view of ['codelib', 'translator', 'generator', 'genius', 'versions', 'about', 'home']) {
+    $(`#navRail [data-view="${view}"]`).click();
+    assert.equal($(`#view-${view}`).hidden, false);
+    assert.ok($(`#view-${view}`).children.length > 0);
+  }
+  $('#navRail [data-view="generator"]').click();
+  $('#tplSelect').value = 'forloop';
+  $('#tplSelect').dispatchEvent(new window.Event('change', { bubbles: true }));
+  $('#genBtn').click();
+  assert.match($('#genOut').textContent, /for/);
+  $('#navRail [data-view="home"]').click();
+  $('#navRail [data-view="generator"]').click();
+  assert.equal($('#tplSelect').value, 'forloop');
+  assert.ok($('#tplInputs [data-inp="n"]'));
+  assert.deepEqual(app.errors, []);
   app.dom.window.close();
 });

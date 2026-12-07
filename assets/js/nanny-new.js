@@ -1,9 +1,11 @@
+import { STAGES } from "./data.js";
+
 /* =========================================================
    学习手册 · 新增阶段（阶段零 + 阶段九）
    面向零基础学习者，使用 IntelliJ IDEA 2026.3.1 和 Java 27
    本文件在 data.js 之后、app.js 之前加载，直接往 STAGES 里加新阶段。
    ========================================================= */
-(function () {
+export function addNewStages() {
   "use strict";
 
   const STAGE_ZERO = {
@@ -439,4 +441,4 @@
 
   STAGES.unshift(STAGE_ZERO);
   STAGES.push(STAGE_NINE);
-})();
+}

@@ -75,3 +75,5 @@ const Icons = (function () {
 
   return { get: get, paint: paint, has: function (n) { return !!P[n]; } };
 })();
+
+export { Icons };
