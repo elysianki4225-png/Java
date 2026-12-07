@@ -1,0 +1,29 @@
+/* 仅用于纯静态预览（?mock=1）时的顶部提示条，生产环境不显示 */
+#demo-banner {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 14px;
+  padding: 8px 16px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #2b1d0e;
+  background: linear-gradient(90deg, #ffe08a, #ffd6c2 55%, #e8d9ff);
+  border-bottom: 1px solid rgb(0 0 0 / 6%);
+  text-align: center;
+}
+#demo-banner[hidden] {
+  display: none;
+}
+#demo-banner b {
+  font-weight: 700;
+}
+#demo-banner a {
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}

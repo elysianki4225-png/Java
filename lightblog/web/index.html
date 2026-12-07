@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>轻博客</title>
+    <meta name="description" content="一个自托管的轻量博客。" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#fef7ff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#141218" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="assets/css/base.css" />
+    <link rel="stylesheet" href="assets/css/blog.css" />
+    <script>
+      // 首屏前定主题，避免闪白
+      (function () {
+        try {
+          var s = localStorage.getItem("lb-theme");
+          var d = s || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+          document.documentElement.dataset.theme = d;
+          document.documentElement.style.colorScheme = d;
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">跳到主要内容</a>
+    <link rel="stylesheet" href="assets/css/preview-demo.css" />
+    <div class="ambient" aria-hidden="true"></div>
+    <div id="demo-banner" hidden>
+      <span>这是 <b>界面预览</b>：数据只在浏览器内存里，刷新即还原。真实博客请部署 Rust 后端。</span>
+      <a href="admin/">后台预览 →</a>
+    </div>
+    <div class="reading-progress" aria-hidden="true"><i></i></div>
+
+    <header class="topbar glass-strong">
+      <button class="icon-btn" id="nav-toggle" aria-label="打开菜单" aria-expanded="false" aria-controls="sidebar" data-icon="menu"></button>
+      <a class="brand" href="/" data-link>
+        <span class="brand-mark" id="top-brand-mark">B</span>
+        <span class="brand-text">
+          <span class="brand-title" id="top-brand-title">轻博客</span>
+        </span>
+      </a>
+      <button class="icon-btn" data-theme-toggle aria-label="切换主题" data-icon="moon"></button>
+    </header>
+
+    <div class="scrim" id="scrim" hidden></div>
+
+    <div class="shell">
+      <aside class="sidebar glass-strong" id="sidebar" aria-label="站点导航">
+        <div class="sidebar-head" style="display: flex; align-items: center; gap: 4px">
+          <a class="brand" href="/" data-link style="flex: 1">
+            <span class="brand-mark" id="brand-mark">B</span>
+            <span class="brand-text">
+              <h1 class="brand-title" id="brand-title">轻博客</h1>
+              <p class="brand-sub" id="brand-sub">Rust 驱动</p>
+            </span>
+          </a>
+          <button class="icon-btn" id="nav-close" aria-label="关闭菜单" data-icon="close" style="display: none"></button>
+        </div>
+
+        <nav class="nav" aria-label="主导航">
+          <p class="nav-label">浏览</p>
+          <a class="nav-item" href="/" data-nav="home" data-link>
+            <span data-icon="home"></span>首页
+            <span class="count" id="nav-count-posts">0</span>
+          </a>
+          <a class="nav-item" href="/tags" data-nav="tags" data-link>
+            <span data-icon="tag"></span>标签
+            <span class="count" id="nav-count-tags">0</span>
+          </a>
+          <a class="nav-item" href="/about" data-nav="about" data-link>
+            <span data-icon="info"></span>关于
+          </a>
+        </nav>
+
+        <div>
+          <p class="nav-label" style="margin: 0 10px 6px">热门标签</p>
+          <div class="side-tags" id="side-tags"></div>
+        </div>
+
+        <div class="side-footer">
+          <div class="side-actions">
+            <button class="icon-btn" data-theme-toggle aria-label="切换主题" data-icon="moon"></button>
+            <a class="icon-btn" href="admin/" data-link aria-label="管理后台" title="管理后台" data-icon="shield"></a>
+            <a class="icon-btn" href="api/posts" aria-label="API" title="API" data-icon="link"></a>
+          </div>
+          <div id="footer-text">Powered by lightblog</div>
+          <div style="opacity: 0.7">Rust · SQLite · 毛玻璃</div>
+        </div>
+      </aside>
+
+      <main class="main" id="main" tabindex="-1"></main>
+    </div>
+
+    <script src="assets/js/demo-mock.js"></script>
+    <script src="assets/js/icons.js"></script>
+    <script src="assets/js/core.js"></script>
+    <script src="assets/js/blog.js"></script>
+  </body>
+</html>
