@@ -1,10 +1,10 @@
-import { CHEAT, CHEAT_DETAIL } from "../content.js";
+import { normalizeSearch } from './language.js';
 import { Icons } from "../icons.js";
 import { $, $$, esc, prefersReducedMotion } from "./dom.js";
 import { codeBlock } from "./syntax.js";
 
 /* ---------- 速查表（点开每个都有详细说明） ---------- */
-function cheatDetailFor(code, short) {
+function cheatDetailFor(code, short, CHEAT_DETAIL) {
   if (typeof CHEAT_DETAIL !== "undefined" && CHEAT_DETAIL[code]) return CHEAT_DETAIL[code];
   return {
     what: short,
@@ -32,10 +32,10 @@ function renderCheatDetail(d) {
     '<div class="cheat-sec"><h4>运行结果与前提</h4>' + codeBlock(d.result, "bash", "运行结果") + "</div>" +
     '<div class="cheat-sec"><h4>初学者避坑</h4><ul>' + pitfallsHtml + "</ul></div>";
 }
-function renderCheat() {
+function renderCheat({ CHEAT, CHEAT_DETAIL, label = "前端" }) {
   const groups = CHEAT.map((g, gi) => {
     const items = g.rows.map((r, ri) => {
-      const d = cheatDetailFor(r[0], r[1]);
+      const d = cheatDetailFor(r[0], r[1], CHEAT_DETAIL);
       const searchText = (g.group + " " + r[0] + " " + r[1] + " " + d.example + " " + cheatDetailText(d)).toLowerCase();
       return '<div class="cheat-item" data-group="' + gi + '" data-row="' + ri + '" data-search="' + esc(searchText) + '">' +
         '<button class="cheat-head" aria-expanded="false" aria-controls="cheat-detail-' + gi + '-' + ri + '">' +
@@ -48,7 +48,7 @@ function renderCheat() {
   }).join("");
 
   $("#view-cheatsheet").innerHTML =
-    '<div class="section-title cheat-page-title"><span class="icon" data-icon="layers"></span><h2>前端速查表</h2></div>' +
+    '<div class="section-title cheat-page-title"><span class="icon" data-icon="layers"></span><h2>' + esc(label) + '速查表</h2></div>' +
     '<p class="muted">按关键词查找语法或工具，展开条目查看用法、示例、操作步骤与注意事项。</p>' +
     '<div class="filter-bar cheat-toolbar">' +
       '<input type="search" id="cheatSearch" aria-label="搜索速查表" placeholder="搜索语法、关键词或符号，例如 DOM、CSS、事件">' +
@@ -92,7 +92,7 @@ function renderCheat() {
     if (!head || !detail) return;
     if (open && !detail.dataset.loaded) {
       const row = CHEAT[+item.dataset.group].rows[+item.dataset.row];
-      detail.innerHTML = renderCheatDetail(cheatDetailFor(row[0], row[1]));
+      detail.innerHTML = renderCheatDetail(cheatDetailFor(row[0], row[1], CHEAT_DETAIL));
       detail.dataset.loaded = "1";
       Icons.paint(detail);
     }
@@ -143,7 +143,7 @@ function renderCheat() {
   });
 
   $("#cheatSearch").addEventListener("input", (e) => {
-    const kw = e.target.value.trim().toLowerCase();
+    const kw = normalizeSearch(e.target.value.trim()).toLowerCase();
     let count = 0;
     const matches = [];
     cancelBatch();

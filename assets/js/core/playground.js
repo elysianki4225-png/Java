@@ -36,13 +36,20 @@ function renderPlayground() {
     const summary = document.createElement('summary'); summary.setAttribute('aria-label', select.getAttribute('aria-label'));
     const menu = document.createElement('div'); menu.className = 'workspace-select-menu';
     details.append(summary, menu); select.after(details);
+    function setOptionText(target, option) {
+      target.replaceChildren();
+      const text = document.createElement('span');
+      if (select.id === 'projectSelect' && option?.value) text.setAttribute('data-no-localize', '');
+      text.textContent = option?.textContent || '请选择';
+      target.append(text);
+    }
     function sync() {
-      summary.textContent = select.selectedOptions[0]?.textContent || '请选择';
+      setOptionText(summary, select.selectedOptions[0]);
       summary.setAttribute('aria-disabled', String(select.disabled));
       menu.replaceChildren();
       for (const option of select.options) {
         const button = document.createElement('button'); button.type = 'button'; button.className = 'workspace-select-option';
-        button.textContent = option.textContent; button.setAttribute('aria-current', String(option.selected));
+        setOptionText(button, option); button.setAttribute('aria-current', String(option.selected));
         button.addEventListener('click', () => { select.value = option.value; details.open = false; summary.focus(); select.dispatchEvent(new Event('change', { bubbles: true })); sync(); });
         menu.append(button);
       }
@@ -201,7 +208,7 @@ function renderPlayground() {
     const path = store.normalizeFileName(name); await store.renameFile(projectId, currentFile, path); await openFile(path, true);
   }));
   $('#fileDelete').addEventListener('click', () => operation(async () => {
-    if (!currentFile || !await askDialog({ title: '删除文件？', description: '文件“' + currentFile + '”将被永久删除，引用它的代码可能需要修改。', confirmText: '删除文件', danger: true })) return;
+    if (!currentFile || !await askDialog({ title: '删除文件？', description: ['文件“', { literal: currentFile }, '”将被永久删除，引用它的代码可能需要修改。'], confirmText: '删除文件', danger: true })) return;
     await store.deleteFile(projectId, currentFile); currentFile = ''; const files = await refreshFiles(); await openFile(files[0] || '', true);
   }));
   $('#saveNow').addEventListener('click', () => { if (store) flush().catch(() => {}); });

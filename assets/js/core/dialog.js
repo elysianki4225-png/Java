@@ -1,3 +1,5 @@
+import { normalizeSearch } from './language.js';
+
 // 所有文字通过 textContent 注入；原生 dialog 只提供焦点与模态语义，外观由站点控制。
 export function askDialog({ title, description, value, confirmText = '确定', danger = false, requiredText }) {
   return new Promise(resolve => {
@@ -6,7 +8,13 @@ export function askDialog({ title, description, value, confirmText = '确定', d
     dialog.className = 'site-dialog';
     const form = document.createElement('form'); form.method = 'dialog';
     const heading = document.createElement('h2'); heading.textContent = title;
-    const message = document.createElement('p'); message.textContent = description;
+    const message = document.createElement('p');
+    if (Array.isArray(description)) {
+      for (const part of description) {
+        if (typeof part === 'string') message.append(document.createTextNode(part));
+        else { const literal = document.createElement('span'); literal.setAttribute('data-no-localize', ''); literal.textContent = part.literal; message.append(literal); }
+      }
+    } else message.textContent = description;
     const headingId = 'dialog-title-' + Math.random().toString(36).slice(2);
     heading.id = headingId; message.id = headingId + '-description'; dialog.setAttribute('aria-labelledby', headingId); dialog.setAttribute('aria-describedby', message.id);
     form.append(heading, message);
@@ -20,11 +28,12 @@ export function askDialog({ title, description, value, confirmText = '确定', d
     const actions = document.createElement('div'); actions.className = 'dialog-actions';
     const cancel = document.createElement('button'); cancel.type = 'button'; cancel.className = 'outlined-button'; cancel.textContent = '取消';
     const confirm = document.createElement('button'); confirm.type = 'submit'; confirm.className = danger ? 'filled-button dialog-danger' : 'filled-button'; confirm.textContent = confirmText;
-    if (requiredText) { confirm.disabled = true; input.addEventListener('input', () => { confirm.disabled = input.value !== requiredText; }); }
+    const confirmed = () => !requiredText || input.value === requiredText || normalizeSearch(input.value) === requiredText;
+    if (requiredText) { confirm.disabled = true; input.addEventListener('input', () => { confirm.disabled = !confirmed(); }); }
     actions.append(cancel, confirm); form.append(actions); dialog.append(form); document.body.append(dialog);
     let result = null;
     cancel.addEventListener('click', () => dialog.close());
-    form.addEventListener('submit', event => { event.preventDefault(); if (requiredText && input.value !== requiredText) return; result = input ? input.value : true; dialog.close(); });
+    form.addEventListener('submit', event => { event.preventDefault(); if (!confirmed()) return; result = requiredText || (input ? input.value : true); dialog.close(); });
     dialog.addEventListener('close', () => { dialog.remove(); if (previous?.isConnected) previous.focus(); resolve(result); }, { once: true });
     dialog.showModal(); (input || cancel).focus(); if (input && value) input.select();
   });
