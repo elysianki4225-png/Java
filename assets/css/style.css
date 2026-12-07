@@ -794,3 +794,36 @@ body {
 .guide-links a { overflow-wrap: anywhere; }
 .language-toggle { border: 1px solid var(--outline-variant, #d9dce3); background: transparent; color: inherit; border-radius: 20px; padding: 7px 10px; cursor: pointer; white-space: nowrap; }
 .track-menu { max-height: min(70vh, 600px); overflow-y: auto; }
+
+/* 轻量玻璃层与操作反馈：不移动正文，保留原生键盘焦点和触屏操作。 */
+.guide-context { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 18px; margin: 20px 0; padding: 13px 16px; border: 1px solid var(--md-sys-color-outline-variant); border-radius: 16px; background: var(--md-sys-color-surface); }
+.guide-region { display: flex; align-items: center; white-space: nowrap; gap: 10px; font-size: .85rem; font-weight: 700; }
+.guide-region select { max-width: 100%; min-height: 40px; padding: 6px 32px 6px 12px; border: 1px solid var(--md-sys-color-outline-variant); border-radius: 10px; color: var(--md-sys-color-on-surface); background: var(--md-sys-color-surface-container-low); font: inherit; cursor: pointer; }
+.guide-region__hint { flex: 1 1 300px; margin: 0; color: var(--md-sys-color-on-surface-variant); font-size: .78rem; line-height: 1.5; }
+.guide-panel { border-color: var(--md-sys-color-outline-variant); background: var(--md-sys-color-surface); transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease; }
+.guide-panel summary { display: flex; align-items: center; gap: 11px; list-style: none; border-radius: 8px; transition: color 180ms ease; }
+.guide-panel summary::-webkit-details-marker { display: none; }
+.guide-panel summary::before { content: ''; flex: none; width: 7px; height: 7px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); transition: transform 180ms ease; }
+.guide-panel[open] summary::before { transform: rotate(45deg); }
+.guide-panel[open] { border-color: color-mix(in srgb, var(--md-sys-color-primary) 35%, var(--md-sys-color-outline-variant)); }
+.guide-panel[open] > div { animation: guide-content-in 200ms ease-out; }
+.guide-panel summary:focus-visible, .guide-region select:focus-visible, .guide-links a:focus-visible { outline: 3px solid var(--md-sys-color-primary); outline-offset: 4px; }
+.guide-links a { text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px; transition: text-decoration-color 160ms ease, color 160ms ease; }
+.guide-links a:hover, .guide-links a:focus-visible { text-decoration-color: currentColor; }
+.guide-intro { color: var(--md-sys-color-on-surface-variant); }
+@keyframes guide-content-in { from { opacity: .72; } to { opacity: 1; } }
+@media (hover: hover) and (pointer: fine) {
+  .guide-panel:hover { border-color: color-mix(in srgb, var(--md-sys-color-primary) 38%, var(--md-sys-color-outline-variant)); box-shadow: 0 6px 20px rgb(25 38 75 / .07); }
+  .guide-panel summary:hover { color: var(--md-sys-color-primary); }
+}
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .top-app-bar, .track-menu { background: color-mix(in srgb, var(--md-sys-color-surface) 88%, transparent); -webkit-backdrop-filter: blur(18px) saturate(125%); backdrop-filter: blur(18px) saturate(125%); }
+  .guide-context, .guide-panel { background: color-mix(in srgb, var(--md-sys-color-surface) 90%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+}
+@media (max-width: 600px) { .guide-context { align-items: stretch; } .guide-region { width: 100%; justify-content: space-between; } .guide-region select { min-width: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .guide-panel, .guide-panel summary, .guide-panel summary::before, .guide-links a { transition: none; }
+  .guide-panel[open] > div { animation: none; }
+}
+
+@media (max-width: 860px) { .guide-panel summary { scroll-margin-bottom: calc(100px + env(safe-area-inset-bottom)); scroll-margin-top: calc(80px + env(safe-area-inset-top)); } }

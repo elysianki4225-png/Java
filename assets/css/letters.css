@@ -1,0 +1,30 @@
+/* 信纸侧栏：不使用图片或持续动画，深色主题保持阅读对比度。 */
+.letters-tab { position: fixed; z-index: 27; right: 0; top: 43%; display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 12px 8px; border: 1px solid #dfc8b4; border-right: 0; border-radius: 13px 0 0 13px; background: #fff9ef; color: #79524b; font: inherit; font-size: .75rem; font-weight: 700; cursor: pointer; box-shadow: 0 5px 18px #4d3b3322; writing-mode: vertical-rl; }
+.letters-tab span:first-child { writing-mode: horizontal-tb; color: #b67972; }
+.letters-tab:hover { background: #fff0e3; }
+.letters-tab:focus-visible, .letters-drawer button:focus-visible { outline: 3px solid #a44e5b; outline-offset: 3px; }
+.letters-overlay { position: fixed; inset: 0; z-index: 150; overflow: hidden; }
+.letters-backdrop { position: absolute; inset: 0; background: rgba(26, 31, 44, .45); }
+.letters-open { overflow: hidden; }
+.letters-drawer { position: absolute; top: 0; right: 0; bottom: 0; box-sizing: border-box; width: min(480px, 100%); overflow-y: auto; overscroll-behavior: contain; padding: max(28px, env(safe-area-inset-top)) max(28px, env(safe-area-inset-right)) max(36px, env(safe-area-inset-bottom)) 28px; background: #f3e9dc; color: #493e3b; box-shadow: -18px 0 60px #1d1c2238; animation: letters-enter 200ms ease-out; }
+.letters-top { position: sticky; top: 0; z-index: 1; display: flex; align-items: flex-start; justify-content: space-between; gap: 15px; padding-bottom: 12px; background: #f3e9dc; }
+.letters-top h2 { margin: 6px 0 0; font-size: 1.5rem; color: #684c4a; letter-spacing: .04em; }
+.letters-top h2 span { color: #bf777c; }
+.letters-eyebrow, .letter-number { font-size: .65rem; letter-spacing: .13em; font-weight: 800; color: #a26f68; }
+.letters-close { width: 44px; height: 44px; flex: none; border: 1px solid #d5c3b5; border-radius: 50%; background: #fffaf3; color: #765c56; font-size: 1.5rem; cursor: pointer; }
+.letters-intro { margin: 18px 0; font-size: .84rem; line-height: 1.8; color: #796962; }
+.letters-pet { margin: 0 0 20px; padding: 14px; border: 1px solid #dbc4b4; border-radius: 14px; background: #fff9ef; }
+.letters-pet p { margin: 0 0 8px; font-size: .8rem; }
+.letters-pet .pet-launcher { position: static; min-height: 44px; white-space: normal; box-shadow: none; background: #efe0d4; color: #694540; border-color: #d3b8a7; }
+.letters-list { display: grid; gap: 18px; }
+.letter-paper { position: relative; padding: 27px 24px 22px; border: 1px solid #e7d8c7; border-radius: 3px 13px 5px 10px; background: repeating-linear-gradient(to bottom, #fffcf5 0, #fffcf5 31px, #eee4d9 32px); box-shadow: 0 8px 20px rgba(89, 64, 48, .09); overflow-wrap: anywhere; }
+.letter-paper::before { content: ''; position: absolute; top: -1px; left: 50%; width: 65px; height: 12px; transform: translateX(-50%); background: rgba(221, 187, 162, .55); }
+.letter-paper h3 { margin: 9px 0 13px; font-size: 1rem; color: #6a4b48; }
+.letter-paper p { margin: 0; line-height: 2; font-size: .87rem; }
+.letter-sign { display: block; margin-top: 15px; text-align: right; font-size: .72rem; color: #a06d69; }
+.letters-end { margin: 30px 0 0; text-align: center; color: #92746d; font-size: .8rem; }
+@keyframes letters-enter { from { opacity: .75; } to { opacity: 1; } }
+@media (max-width: 600px) { .letters-tab { top: 31%; bottom: auto; padding: 9px 6px; } .letters-drawer { width: min(100%, 440px); padding-left: max(18px, env(safe-area-inset-left)); padding-right: max(18px, env(safe-area-inset-right)); } .letter-paper { padding-left: 20px; padding-right: 20px; } }
+@media (prefers-reduced-motion: reduce) { .letters-drawer { animation: none; } }
+
+.letters-open .study-pet * { animation-play-state: paused; }

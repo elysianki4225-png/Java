@@ -82,6 +82,7 @@ export function initLanguage() {
       traditional = value;
       LS.set('display_language', value ? 'traditional' : 'simplified');
       refresh();
+      document.dispatchEvent(new CustomEvent('displaylanguagechange', { detail: { language: value ? 'traditional' : 'simplified' } }));
     } catch (error) { desired = traditional; console.error('语言资源加载失败', error); }
   }
   button.addEventListener('click', () => setLanguage(!desired));
