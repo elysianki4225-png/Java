@@ -1,0 +1,770 @@
+/* =========================================================
+   全站交互逻辑
+   - 主题（亮/暗）切换与记忆
+   - 视图导航、课程渲染、语法高亮、进度打卡
+   - 代码库 / 速查表 / 术语 / 版本
+   - 报错翻译器、模板生成器
+   - 浏览器内运行 Java（CheerpJ）
+   ========================================================= */
+(function () {
+  "use strict";
+
+  /* ---------- 小工具 ---------- */
+  const $ = (s, r) => (r || document).querySelector(s);
+  const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+  const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+  const LS = {
+    get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  };
+
+  /* ---------- 状态 ---------- */
+  let learned = new Set(LS.get("java_learned", []));
+  let state = { view: "home", stageId: null, lessonId: null, genTpl: "hello" };
+
+  const ALL_LESSONS = [];
+  STAGES.forEach((s) => s.lessons.forEach((l) => ALL_LESSONS.push(Object.assign({ stageId: s.id, stageTitle: s.title }, l))));
+  const TOTAL = ALL_LESSONS.length;
+
+  /* ---------- 代码高亮（简易词法） ---------- */
+  const JAVA_KW = new Set(("public private protected static final void int double float long short byte char boolean " +
+    "class interface extends implements new if else for while do switch case default break continue return " +
+    "import package this super try catch finally throw throws abstract enum record var null true false " +
+    "instanceof yield synchronized volatile transient native strictfp const goto").split(" "));
+  const JAVA_TYPE = new Set(("String System Scanner ArrayList HashMap List Map Set Integer Double Float Long " +
+    "Boolean Character Object Math LocalDate LocalTime LocalDateTime Path Paths Files Period Duration Stream " +
+    "Optional Runnable Thread Executor Executors Random StringBuilder").split(" "));
+
+  function highlightJava(code) {
+    let out = "", i = 0; const n = code.length;
+    while (i < n) {
+      const c = code[i];
+      if (c === "/" && code[i + 1] === "/") { let j = code.indexOf("\n", i); if (j < 0) j = n; out += '<span class="tok-com">' + esc(code.slice(i, j)) + "</span>"; i = j; continue; }
+      if (c === "/" && code[i + 1] === "*") { let j = code.indexOf("*/", i + 2); j = j < 0 ? n : j + 2; out += '<span class="tok-com">' + esc(code.slice(i, j)) + "</span>"; i = j; continue; }
+      if (c === '"') { let j = i + 1; while (j < n && code[j] !== '"') { if (code[j] === "\\") j++; j++; } j = Math.min(j + 1, n); out += '<span class="tok-str">' + esc(code.slice(i, j)) + "</span>"; i = j; continue; }
+      if (c === "'") { let j = i + 1; while (j < n && code[j] !== "'") { if (code[j] === "\\") j++; j++; } j = Math.min(j + 1, n); out += '<span class="tok-str">' + esc(code.slice(i, j)) + "</span>"; i = j; continue; }
+      if (/[0-9]/.test(c) || (c === "." && /[0-9]/.test(code[i + 1] || ""))) { let j = i + 1; while (j < n && /[0-9._a-fA-FxX]/.test(code[j])) j++; out += '<span class="tok-num">' + esc(code.slice(i, j)) + "</span>"; i = j; continue; }
+      if (/[A-Za-z_$]/.test(c)) { let j = i + 1; while (j < n && /[A-Za-z0-9_$]/.test(code[j])) j++; const w = code.slice(i, j);
+        if (JAVA_KW.has(w)) out += '<span class="tok-key">' + w + "</span>";
+        else if (JAVA_TYPE.has(w)) out += '<span class="tok-type">' + w + "</span>";
+        else out += esc(w); i = j; continue; }
+      out += esc(c); i++;
+    }
+    return out;
+  }
+
+  const codeStore = {};
+  let cbN = 0;
+  function codeBlock(code, lang, cap) {
+    const id = "cb" + (++cbN);
+    codeStore[id] = code;
+    return '<div class="code-block">' +
+      '<div class="code-block__bar"><span class="lang">' + (lang || "java") + '</span>' +
+      '<button class="copy-btn" data-copy="' + id + '"><span class="icon" data-icon="copy"></span>复制</button></div>' +
+      '<pre><code>' + highlightJava(code) + "</code></pre>" +
+      (cap ? '<div class="code-block__bar" style="background:transparent;border-top:1px solid var(--md-sys-color-outline-variant)"><span>' + esc(cap) + "</span></div>" : "") +
+      "</div>";
+  }
+
+  /* ---------- 提示条 ---------- */
+  let snackTimer;
+  function snack(msg) {
+    const el = $("#snackbar");
+    el.textContent = msg; el.hidden = false; el.classList.add("show");
+    clearTimeout(snackTimer);
+    snackTimer = setTimeout(() => { el.classList.remove("show"); setTimeout(() => (el.hidden = true), 250); }, 2200);
+  }
+
+  /* ---------- 主题 ---------- */
+  function applyTheme(t) {
+    document.documentElement.setAttribute("data-theme", t);
+    const ic = $("#themeToggle .icon");
+    if (ic) ic.dataset.icon = t === "dark" ? "sun" : "moon";
+    LS.set("java_theme", t);
+    Icons.paint($("#themeToggle"));
+  }
+  function initTheme() {
+    const saved = LS.get("java_theme", null);
+    const sysDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+    applyTheme(saved || (sysDark ? "dark" : "light"));
+    $("#themeToggle").addEventListener("click", () => {
+      const cur = document.documentElement.getAttribute("data-theme");
+      applyTheme(cur === "dark" ? "light" : "dark");
+    });
+  }
+
+  /* ---------- 导航 ---------- */
+  function setActiveNav(view) {
+    $$(".nav-item").forEach((b) => b.classList.toggle("nav-item--active", b.dataset.view === view));
+  }
+  function showView(view) {
+    state.view = view;
+    ["home", "learn", "codelib", "cheatsheet", "translator", "generator", "versions", "about"].forEach((v) => {
+      $("#view-" + v).hidden = v !== view;
+    });
+    setActiveNav(view);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    if (view === "home") renderHome();
+    if (view === "learn") renderLearn();
+    if (view === "codelib") renderCodelib();
+    if (view === "cheatsheet") renderCheat();
+    if (view === "translator") renderTranslator();
+    if (view === "generator") renderGenerator();
+    if (view === "versions") renderVersions();
+    if (view === "about") renderAbout();
+  }
+
+  /* ---------- 首页 ---------- */
+  function renderHome() {
+    const done = learned.size;
+    const pct = TOTAL ? done / TOTAL : 0;
+    const ring = '<svg class="progress-ring" viewBox="0 0 68 68" style="--p:' + pct.toFixed(3) + '">' +
+      '<circle class="track" cx="34" cy="34" r="30"></circle><circle class="bar" cx="34" cy="34" r="30"></circle></svg>';
+
+    const stagesHtml = STAGES.map((s) => {
+      const sd = s.lessons.filter((l) => learned.has(l.id)).length;
+      return '<button class="card card--clickable stage-card" data-view="learn" style="display:flex;gap:14px;align-items:center;text-align:left;width:100%">' +
+        '<span class="stage-icon" data-icon="' + s.icon + '"></span>' +
+        '<span style="flex:1"><strong>' + esc(s.title) + '</strong><br><span class="muted" style="font-size:.82rem">' + sd + " / " + s.lessons.length + " 课已学</span></span>" +
+        '<span class="icon lesson-row__go" data-icon="chevronRight"></span></button>';
+    }).join("");
+
+    const checkin = renderCheckinCard();
+
+    $("#view-home").innerHTML =
+      '<section class="hero">' +
+        '<div><h1>Java 小白的保姆级外挂</h1>' +
+        '<p>从“什么是编程”到“虚拟线程”，一步一步陪你学完 Java。全程大白话、可复制、能在浏览器里直接跑，覆盖 Java 21 / 25 / 27。</p>' +
+        '<div class="hero__cta">' +
+          '<button class="filled-button" data-view="learn"><span class="icon" data-icon="book"></span>开始学习</button>' +
+          '<button class="tonal-button" data-view="generator"><span class="icon" data-icon="template"></span>代码模板生成</button>' +
+        '</div></div>' +
+        '<div class="hero__art">' + heroArt() + '</div>' +
+      '</section>' +
+
+      '<section class="grid grid-3" style="margin-bottom:24px">' +
+        '<div class="card" style="display:flex;gap:16px;align-items:center">' + ring +
+          '<div><strong style="font-size:1.1rem">' + done + ' / ' + TOTAL + '</strong><br><span class="muted">已完成课程</span></div></div>' +
+        '<div class="card">' + checkin + '</div>' +
+        '<div class="card"><div class="section-title" style="margin:0 0 8px"><span class="icon" data-icon="bolt"></span><h2 style="font-size:1.05rem;margin:0">快速工具</h2></div>' +
+          '<div style="display:flex;flex-direction:column;gap:8px">' +
+          '<button class="chip-button" data-run-pg="1"><span class="icon" data-icon="play"></span>代码运行器</button>' +
+          '<button class="chip-button" data-view="translator"><span class="icon" data-icon="translate"></span>报错翻译</button>' +
+          '<button class="chip-button" data-view="codelib"><span class="icon" data-icon="code"></span>代码库</button>' +
+          '<button class="chip-button" data-view="cheatsheet"><span class="icon" data-icon="layers"></span>速查表</button>' +
+          '</div></div>' +
+      '</section>' +
+
+      '<div class="section-title"><span class="icon" data-icon="school"></span><h2>学习路线</h2></div>' +
+      '<div class="grid grid-2">' + stagesHtml + '</div>';
+
+    Icons.paint($("#view-home"));
+  }
+
+  function heroArt() {
+    return '<svg viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg">' +
+      '<circle cx="100" cy="100" r="80" fill="currentColor" opacity="0.15"/>' +
+      '<rect x="55" y="55" width="90" height="90" rx="14" fill="currentColor" opacity="0.9"/>' +
+      '<path d="M100 70c-12 0-20 6-20 16 0 4 1 7 2 10l-7 22c-2 6 2 12 8 12h34c6 0 10-6 8-12l-7-22c1-3 2-6 2-10 0-10-8-16-20-16z" fill="#fff"/>' +
+      '<circle cx="90" cy="92" r="3.5" fill="currentColor"/><circle cx="110" cy="92" r="3.5" fill="currentColor"/>' +
+      '<path d="M92 104c3 3 13 3 16 0" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>' +
+      '</svg>';
+  }
+
+  function renderCheckinCard() {
+    const data = LS.get("java_checkin", { streak: 0, last: null });
+    const today = new Date().toISOString().slice(0, 10);
+    const checked = data.last === today;
+    const days = [];
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(); d.setDate(d.getDate() - i);
+      const key = d.toISOString().slice(0, 10);
+      days.push('<div class="day-pip ' + (key === data.last ? "on" : "") + '">' + d.getDate() + "</div>");
+    }
+    return '<div class="streak-card"><div class="streak-num">' + (checked ? data.streak : data.streak) + '</div>' +
+      '<div style="flex:1"><strong>连续学习天数</strong><div class="days-row" style="margin-top:6px">' + days.join("") + "</div></div>" +
+      (checked
+        ? '<button class="tonal-button" disabled><span class="icon" data-icon="check"></span>今日已打卡</button>'
+        : '<button class="filled-button" data-checkin="1"><span class="icon" data-icon="fire"></span>打卡</button>') +
+      "</div>";
+  }
+  function doCheckin() {
+    const data = LS.get("java_checkin", { streak: 0, last: null });
+    const today = new Date().toISOString().slice(0, 10);
+    const y = new Date(); y.setDate(y.getDate() - 1); const yKey = y.toISOString().slice(0, 10);
+    if (data.last === today) return;
+    data.streak = data.last === yKey ? data.streak + 1 : 1;
+    data.last = today;
+    LS.set("java_checkin", data);
+    snack("打卡成功！连续 " + data.streak + " 天，加油！");
+    renderHome();
+  }
+
+  /* ---------- 学习页 ---------- */
+  function renderLearn() {
+    const stagesHtml = STAGES.map((s) => {
+      const rows = s.lessons.map((l) => {
+        const done = learned.has(l.id);
+        return '<div class="lesson-row ' + (done ? "done" : "") + '" data-lesson="' + s.id + "::" + l.id + '">' +
+          '<span class="lesson-row__check"><span class="icon" data-icon="check"></span></span>' +
+          '<span class="lesson-row__body"><div class="lesson-row__title">' + esc(l.title) + "</div>" +
+          '<div class="lesson-row__meta"><span class="tag">' + esc(l.level) + "</span><span><span class=\"icon\" data-icon=\"clock\" style=\"width:13px;height:13px;vertical-align:-2px\"></span> " + esc(l.duration) + "</span></div></span>" +
+          '<span class="icon lesson-row__go" data-icon="chevronRight"></span></div>';
+      }).join("");
+      return '<div class="stage-block" style="margin-bottom:24px">' +
+        '<div class="stage-head"><span class="stage-icon" data-icon="' + s.icon + '"></span><h2 style="margin:0;font-size:1.25rem">' + esc(s.title) + "</h2></div>" +
+        '<div class="lesson-list">' + rows + "</div></div>";
+    }).join("");
+
+    $("#view-learn").innerHTML =
+      '<div class="section-title"><span class="icon" data-icon="book"></span><h2>课程总览</h2></div>' +
+      '<p class="muted">按顺序一集一集看，每集末尾有小测验。看懂就点“我学会啦”打勾，进度会自动保存。</p>' +
+      stagesHtml;
+    Icons.paint($("#view-learn"));
+  }
+
+  function openLesson(stageId, lessonId) {
+    const stage = STAGES.find((s) => s.id === stageId);
+    const lesson = stage && stage.lessons.find((l) => l.id === lessonId);
+    if (!lesson) return;
+    state.stageId = stageId; state.lessonId = lessonId;
+    const done = learned.has(lessonId);
+
+    const sections = lesson.sections.map(renderSection).join("");
+    const quizHtml = (lesson.quiz && lesson.quiz.length)
+      ? '<div class="section-title"><span class="icon" data-icon="help"></span><h2>小测验</h2></div>' +
+        lesson.quiz.map((q, qi) => renderQuiz(q, qi)).join("")
+      : "";
+
+    $("#view-learn").innerHTML =
+      '<div class="lesson-header">' +
+        '<div class="breadcrumb"><button class="chip-button" data-view="learn" style="padding:2px 10px"><span class="icon" data-icon="arrowLeft"></span>返回课程</button></div>' +
+        '<h1>' + esc(lesson.title) + "</h1>" +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px"><span class="tag">' + esc(lesson.level) + "</span>" +
+        '<span class="tag"><span class="icon" data-icon="clock" style="width:14px;height:14px;vertical-align:-3px"></span> ' + esc(lesson.duration) + "</span>" +
+        '<span class="tag">' + esc(stage.title) + "</span></div>" +
+        '<p class="muted" style="margin-top:10px">' + esc(lesson.summary) + "</p>" +
+        '<button class="filled-button" data-learn="' + lessonId + '" style="margin-top:6px">' +
+          (done ? '<span class="icon" data-icon="check"></span> 已学会（点取消）' : '<span class="icon" data-icon="school"></span> 我学会啦') +
+        "</button>" +
+      "</div>" +
+      '<div class="lesson-body">' + sections + "</div>" + quizHtml;
+    Icons.paint($("#view-learn"));
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function renderSection(sec) {
+    switch (sec.t) {
+      case "text": return '<div style="margin:8px 0">' + sec.c + "</div>";
+      case "callout": {
+        const cls = sec.k === "warn" ? "callout--warn" : sec.k === "tip" ? "callout--tip" : "";
+        const ic = sec.k === "warn" ? "warning" : sec.k === "tip" ? "bulb" : "info";
+        return '<div class="callout ' + cls + '"><span class="icon" data-icon="' + ic + '"></span><div>' + sec.c + "</div></div>";
+      }
+      case "code": return codeBlock(sec.code, sec.lang, sec.cap);
+      case "steps": return '<ol class="steps">' + sec.items.map((it) => "<li>" + it + "</li>").join("") + "</ol>";
+      case "list": return "<ul>" + sec.items.map((it) => "<li>" + it + "</li>").join("") + "</ul>";
+      case "note": return '<div class="callout callout--tip"><span class="icon" data-icon="info"></span><div>' + sec.c + "</div></div>";
+      case "table":
+        return '<div class="table-wrap"><table><thead><tr>' + sec.head.map((h) => "<th>" + esc(h) + "</th>").join("") +
+          "</tr></thead><tbody>" + sec.rows.map((r) => "<tr>" + r.map((c) => "<td>" + esc(c) + "</td>").join("") + "</tr>").join("") + "</tbody></table></div>";
+      default: return "";
+    }
+  }
+
+  function renderQuiz(q, qi) {
+    const opts = q.opts.map((o, oi) =>
+      '<button class="quiz__opt" data-quiz="' + qi + '" data-opt="' + oi + '">' + esc(o) + "</button>").join("");
+    return '<div class="quiz" data-qindex="' + qi + '">' +
+      '<div class="quiz__q">' + (qi + 1) + ". " + esc(q.q) + "</div>" +
+      '<div class="quiz__options">' + opts + "</div>" +
+      '<div class="quiz__explain" hidden></div></div>';
+  }
+
+  function answerQuiz(qi, oi, card) {
+    const lesson = ALL_LESSONS.find((l) => l.stageId === state.stageId && l.id === state.lessonId);
+    const q = lesson && lesson.quiz[qi];
+    if (!q) return;
+    const opts = $$(".quiz__opt", card);
+    opts.forEach((b, i) => {
+      b.disabled = true;
+      if (i === q.ans) b.classList.add("correct");
+      if (i === oi && i !== q.ans) b.classList.add("wrong");
+    });
+    const ex = $(".quiz__explain", card);
+    ex.hidden = false;
+    ex.innerHTML = (oi === q.ans ? '<strong style="color:var(--md-sys-color-primary)">答对了！</strong> ' : '<strong style="color:var(--md-sys-color-error)">再想想～</strong> ') + esc(q.ex);
+  }
+
+  function toggleLearned(id) {
+    if (learned.has(id)) learned.delete(id); else learned.add(id);
+    LS.set("java_learned", Array.from(learned));
+    // 重新渲染当前课程页
+    const lesson = ALL_LESSONS.find((l) => l.id === id);
+    if (lesson) openLesson(lesson.stageId, id);
+    snack(learned.has(id) ? "已标记为学会，进度已保存" : "已取消标记");
+  }
+
+  /* ---------- 代码库 ---------- */
+  function renderCodelib() {
+    const cats = CODE_LIB.map((c, ci) => {
+      const items = c.items.map((it, ii) =>
+        `<div class="card card--outlined" style="padding:14px">
+          <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start">
+            <strong>${esc(it.name)}</strong>
+            <button class="icon-button" data-copy-lib="${ci}::${ii}" aria-label="复制"><span class="icon" data-icon="copy"></span></button>
+          </div>
+          <p class="muted" style="font-size:.85rem;margin:4px 0 10px">${esc(it.desc)}</p>
+          ${codeBlock(it.code, "java")}
+        </div>`).join("");
+      return '<div style="margin-bottom:26px"><div class="section-title"><span class="icon" data-icon="' + c.icon + '"></span><h2>' + esc(c.cat) + "</h2></div>" +
+        '<div class="grid grid-2">' + items + "</div></div>";
+    }).join("");
+
+    $("#view-codelib").innerHTML =
+      '<div class="section-title"><span class="icon" data-icon="code"></span><h2>代码库（复制即用）</h2></div>' +
+      '<p class="muted">每个例子都能直接复制，也能粘到「代码模板生成」页右上角“去运行器”里跑起来（需要联网加载浏览器 Java 环境）。</p>' +
+      cats;
+    Icons.paint($("#view-codelib"));
+  }
+
+  /* ---------- 速查表 ---------- */
+  function renderCheat() {
+    const groups = CHEAT.map((g) =>
+      '<div style="margin-bottom:22px"><div class="section-title"><span class="icon" data-icon="' + g.icon + '"></span><h2>' + esc(g.group) + "</h2></div>" +
+      '<div class="table-wrap"><table><tbody>' +
+      g.rows.map((r) => "<tr><td><code>" + esc(r[0]) + "</code></td><td>" + esc(r[1]) + "</td></tr>").join("") +
+      "</tbody></table></div></div>").join("");
+
+    $("#view-cheatsheet").innerHTML =
+      '<div class="section-title"><span class="icon" data-icon="layers"></span><h2>速查表</h2></div>' +
+      '<p class="muted">写代码时忘了怎么写，来这里一查就有。也可点右上角搜索图标全局搜。</p>' +
+      '<div class="filter-bar"><input type="search" id="cheatSearch" placeholder="过滤速查表，比如输入 for / list / record …" style="max-width:420px"></div>' +
+      '<div id="cheatBody">' + groups + "</div>";
+    Icons.paint($("#view-cheatsheet"));
+
+    $("#cheatSearch").addEventListener("input", (e) => {
+      const kw = e.target.value.trim().toLowerCase();
+      $$("#cheatBody .table-wrap").forEach((tbl, idx) => {
+        const g = CHEAT[idx];
+        const hit = !kw || g.group.toLowerCase().includes(kw) || g.rows.some((r) => r[0].toLowerCase().includes(kw) || r[1].toLowerCase().includes(kw));
+        tbl.parentElement.style.display = hit ? "" : "none";
+      });
+    });
+  }
+
+  /* ---------- 报错翻译 ---------- */
+  function renderTranslator() {
+    const examples = ERRORS.slice(0, 6).map((e, i) =>
+      '<button class="chip-button example-err" data-err="' + i + '"><span class="icon" data-icon="bug"></span>' + esc(e.name) + "</button>").join("");
+
+    $("#view-translator").innerHTML =
+      '<div class="section-title"><span class="icon" data-icon="translate"></span><h2>报错翻译器</h2></div>' +
+      '<p class="muted">把红红的报错信息整段粘进来，它会用大白话告诉你“哪儿错了、怎么改”。不用懂英文，照着改就行。</p>' +
+      '<div class="translator-grid">' +
+        '<div><div class="field"><label>把报错贴在这里（可整段粘贴）：</label>' +
+          '<textarea id="errInput" placeholder="例如：Exception in thread main java.lang.NullPointerException: Cannot invoke ..."></textarea></div>' +
+          '<button class="filled-button" id="errBtn"><span class="icon" data-icon="translate"></span>翻译这段报错</button>' +
+          '<div style="margin-top:12px"><strong>常见报错，点一下自动填入：</strong><div class="filter-bar" style="margin-top:6px">' + examples + "</div></div>" +
+        "</div>" +
+        '<div class="translator-out" id="errOut"><h4><span class="icon" data-icon="bulb"></span>翻译结果</h4><p class="muted">翻译结果会显示在这里。先粘一段报错，或点左边的常见报错试试。</p></div>' +
+      "</div>";
+    Icons.paint($("#view-translator"));
+
+    $("#errBtn").addEventListener("click", () => translateError($("#errInput").value));
+    $$(".example-err").forEach((b) => b.addEventListener("click", () => {
+      $("#errInput").value = "Exception in thread \"main\" " + ERRORS[+b.dataset.err].name + ": (示例报错文本，粘贴你自己的效果更好)";
+      translateError($("#errInput").value);
+    }));
+  }
+
+  function translateError(text) {
+    const out = $("#errOut");
+    if (!text || !text.trim()) { out.innerHTML = '<h4><span class="icon" data-icon="warning"></span>还没内容</h4><p class="muted">请先把报错粘贴到左边框里。</p>'; Icons.paint(out); return; }
+    const low = text.toLowerCase();
+
+    // 抽取异常类名
+    const m = text.match(/([A-Za-z]+Exception|[A-Za-z]+Error)/g) || [];
+    const found = ERRORS.filter((e) => e.keys.some((k) => low.includes(k)));
+
+    let html = '<h4><span class="icon" data-icon="bulb"></span>翻译结果</h4>';
+    if (m.length) html += '<p>检测到的异常类型：' + m.map((x) => '<span class="error-tag">' + esc(x) + "</span>").join("") + "</p>";
+
+    if (found.length) {
+      html += found.map((e) =>
+        '<div class="card card--outlined" style="margin-bottom:12px;padding:14px">' +
+        '<strong style="color:var(--md-sys-color-error)">' + esc(e.name) + "</strong>" +
+        '<p style="margin:8px 0">' + esc(e.human) + "</p>" +
+        '<div class="callout callout--tip" style="margin:0"><span class="icon" data-icon="check"></span><div><strong>怎么改：</strong>' + esc(e.fix) + "</div></div>" +
+        "</div>").join("");
+    } else {
+      html += '<div class="card card--outlined" style="padding:14px"><p>没匹配到具体类型，先看看这几个通用排错思路：</p>' +
+        '<ul style="margin:6px 0 0">' +
+        "<li>看报错最上面那行，找出异常名字（xxxException / xxxError）。</li>" +
+        "<li>看紧跟其后的“at 类名.方法(文件:行号)”，那就是出错位置。</li>" +
+        "<li>是不是少了分号 <code>;</code> 或括号 <code>()</code> <code>{}</code> 没成对？</li>" +
+        "<li>是不是把中文标点当成英文用了？</li>" +
+        "<li>把那一行贴到「速查表」或本页搜索，往往能找到对应解释。</li>" +
+        "</ul></div>";
+    }
+    out.innerHTML = html;
+    Icons.paint(out);
+  }
+
+  /* ---------- 模板生成器 ---------- */
+  const TEMPLATES = {
+    hello: { label: "Hello World（打印一句话）", inputs: [], gen: () =>
+      'public class Main {\n    public static void main(String[] args) {\n        System.out.println("你好，世界！");\n    }\n}' },
+    forloop: { label: "for 循环（重复 N 次）", inputs: [{ id: "n", label: "重复次数", def: "5" }], gen: (v) =>
+      'public class Main {\n    public static void main(String[] args) {\n        int n = ' + (v.n || 5) + ';\n        for (int i = 1; i <= n; i++) {\n            System.out.println("第 " + i + " 次");\n        }\n    }\n}' },
+    ifelse: { label: "if 判断（及格/不及格）", inputs: [{ id: "s", label: "分数", def: "75" }], gen: (v) =>
+      'public class Main {\n    public static void main(String[] args) {\n        int score = ' + (v.s || 0) + ';\n        if (score >= 60) {\n            System.out.println("及格");\n        } else {\n            System.out.println("不及格");\n        }\n    }\n}' },
+    array: { label: "数组（创建并求和）", inputs: [], gen: () =>
+      'public class Main {\n    public static void main(String[] args) {\n        int[] a = {3, 7, 2, 9, 1};\n        int sum = 0;\n        for (int n : a) sum += n;\n        System.out.println("总和=" + sum);\n    }\n}' },
+    arraylist: { label: "ArrayList（增删查）", inputs: [], gen: () =>
+      'import java.util.ArrayList;\n\npublic class Main {\n    public static void main(String[] args) {\n        ArrayList<String> list = new ArrayList<>();\n        list.add("苹果");\n        list.add("香蕉");\n        list.remove("苹果");\n        System.out.println(list);\n        System.out.println("包含香蕉? " + list.contains("香蕉"));\n    }\n}' },
+    method: { label: "方法（带返回值）", inputs: [{ id: "a", label: "数字 a", def: "5" }, { id: "b", label: "数字 b", def: "9" }], gen: (v) =>
+      'public class Main {\n    public static void main(String[] args) {\n        System.out.println("最大=" + max(' + (v.a || 0) + ', ' + (v.b || 0) + '));\n    }\n    static int max(int a, int b) {\n        return a > b ? a : b;\n    }\n}' },
+    clazz: { label: "类与对象", inputs: [{ id: "nm", label: "名字", def: "小明" }, { id: "sc", label: "分数", def: "95" }], gen: (v) =>
+      'class Student {\n    private String name;\n    private int score;\n    Student(String n, int s) { name = n; score = s; }\n    void show() { System.out.println(name + " 考了 " + score + " 分"); }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Student st = new Student("' + (v.nm || "小明") + '", ' + (v.sc || 0) + ');\n        st.show();\n    }\n}' },
+    record: { label: "record 记录类", inputs: [], gen: () =>
+      'record Point(int x, int y) {}\n\npublic class Main {\n    public static void main(String[] args) {\n        Point p = new Point(3, 4);\n        System.out.println(p.x() + "," + p.y());\n    }\n}' },
+    switchx: { label: "switch 表达式（新写法）", inputs: [{ id: "d", label: "星期数字 1-7", def: "2" }], gen: (v) =>
+      'public class Main {\n    public static void main(String[] args) {\n        int day = ' + (v.d || 1) + ';\n        String name = switch (day) {\n            case 1 -> "周一";\n            case 2 -> "周二";\n            case 3 -> "周三";\n            default -> "其它";\n        };\n        System.out.println(name);\n    }\n}' },
+    stream: { label: "Stream 统计偶数", inputs: [], gen: () =>
+      'import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        List<Integer> nums = List.of(1,2,3,4,5,6,7,8,9,10);\n        long even = nums.stream().filter(n -> n % 2 == 0).count();\n        System.out.println("偶数个数=" + even);\n    }\n}' },
+    fileio: { label: "文件读写", inputs: [], gen: () =>
+      'import java.nio.file.*;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        Files.writeString(Path.of("note.txt"), "今天学会了文件读写！");\n        String content = Files.readString(Path.of("note.txt"));\n        System.out.println(content);\n    }\n}' },
+    vthread: { label: "虚拟线程（Java 21+）", inputs: [], gen: () =>
+      'public class Main {\n    public static void main(String[] args) throws Exception {\n        try (var executor = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {\n            for (int i = 0; i < 5; i++) {\n                int id = i;\n                executor.submit(() -> {\n                    System.out.println("任务 " + id + " 运行中");\n                    return null;\n                });\n            }\n        }\n    }\n}' }
+  };
+
+  function renderGenerator() {
+    const opts = Object.keys(TEMPLATES).map((k) => '<option value="' + k + '">' + esc(TEMPLATES[k].label) + "</option>").join("");
+    $("#view-generator").innerHTML =
+      '<div class="section-title"><span class="icon" data-icon="template"></span><h2>代码模板生成器</h2></div>' +
+      '<p class="muted">不会写？选一个模板，填几个数字，一键生成可运行的代码。再点“去运行器”就能在浏览器里看到结果。</p>' +
+      '<div class="card" style="margin-bottom:18px">' +
+        '<div class="field"><label>选择要生成的模板</label><select id="tplSelect">' + opts + "</select></div>" +
+        '<div id="tplInputs" class="grid grid-3"></div>' +
+        '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px">' +
+          '<button class="filled-button" id="genBtn"><span class="icon" data-icon="sparkles"></span>生成代码</button>' +
+          '<button class="tonal-button" id="runGenBtn"><span class="icon" data-icon="play"></span>去运行器运行</button>' +
+        "</div>" +
+      "</div>" +
+      '<div id="genOut"></div>';
+    Icons.paint($("#view-generator"));
+    buildTplInputs();
+    $("#tplSelect").addEventListener("change", (e) => { state.genTpl = e.target.value; buildTplInputs(); });
+    $("#genBtn").addEventListener("click", generateTpl);
+    // “去运行器运行”由全局委托处理（见 bindGlobal），避免重复触发
+  }
+
+  function buildTplInputs() {
+    const t = TEMPLATES[state.genTpl];
+    $("#tplInputs").innerHTML = t.inputs.map((inp) =>
+      '<div class="field"><label>' + esc(inp.label) + '</label><input type="text" data-inp="' + inp.id + '" value="' + esc(inp.def) + '"></div>').join("");
+  }
+
+  let lastGenCode = "";
+  function generateTpl() {
+    const t = TEMPLATES[state.genTpl];
+    const vals = {};
+    $$("#tplInputs [data-inp]").forEach((el) => (vals[el.dataset.inp] = el.value));
+    lastGenCode = t.gen(vals);
+    $("#genOut").innerHTML = codeBlock(lastGenCode, "java", "生成的代码（点右上角复制，或“去运行器运行”）");
+    Icons.paint($("#genOut"));
+  }
+
+  /* ---------- 版本特性 ---------- */
+  function renderVersions() {
+    const rows = VERSIONS.rows.map((r) => {
+      const cells = r.map((c, i) => {
+        if (i === 0) return "<td><strong>" + esc(c) + "</strong></td>";
+        const ok = /正式|推荐|增强|改进|有|具备/.test(c) && !/无|搁置/.test(c);
+        const no = /无|搁置|有限/.test(c);
+        return '<td class="' + (ok ? "badge-yes" : no ? "badge-no" : "") + '">' + esc(c) + "</td>";
+      }).join("");
+      return "<tr>" + cells + "</tr>";
+    }).join("");
+    $("#view-versions").innerHTML =
+      '<div class="section-title"><span class="icon" data-icon="sparkles"></span><h2>Java 版本特性对比</h2></div>' +
+      '<p class="muted">本网站内容以 Java 21（LTS，长期支持）为主线，并覆盖 25 与 27 的新特性。新手直接用 21 或 25 就够了。</p>' +
+      '<div class="table-wrap"><table><thead><tr>' + VERSIONS.cols.map((c) => "<th>" + esc(c) + "</th>").join("") +
+      "</tr></thead><tbody>" + rows + "</tbody></table></div>" +
+      '<div class="callout callout--tip" style="margin-top:16px"><span class="icon" data-icon="info"></span><div>' +
+      "<strong>怎么选版本？</strong> 学习用 <strong>Java 21</strong> 最稳（长期支持、资料最多）；新项目可考虑 <strong>Java 25</strong>（也是 LTS）；<strong>Java 27</strong> 是最新特性试验田。三者在“现代写法”（var、record、文本块、switch 表达式、虚拟线程）上完全一致，本网站示例均可运行。</div></div>";
+    Icons.paint($("#view-versions"));
+  }
+
+  /* ---------- 关于 ---------- */
+  function renderAbout() {
+    const done = learned.size;
+    $("#view-about").innerHTML =
+      '<div class="section-title"><span class="icon" data-icon="info"></span><h2>关于这个网站</h2></div>' +
+      '<div class="card" style="margin-bottom:18px">' +
+        '<h3 style="margin-top:0">这是给“零基础小白”做的 Java 外挂</h3>' +
+        "<p>你不需要任何基础。这里把 Java 拆成 8 大阶段、" + TOTAL + " 节课，每节都是大白话 + 可复制代码 + 小测验。还有：</p>" +
+        '<ul>' +
+        "<li><strong>代码库</strong>：复制即用的实战例子。</li>" +
+        "<li><strong>速查表</strong>：写代码忘了怎么写，一查就有。</li>" +
+        "<li><strong>报错翻译器</strong>：把红色报错粘进来，翻译成人话。</li>" +
+        "<li><strong>模板生成器</strong>：选模板填数字，自动生成代码。</li>" +
+        "<li><strong>浏览器运行器</strong>：直接在网页里跑 Java（需联网）。</li>" +
+        "</ul>" +
+        "<p>进度会自动存在你这个浏览器里（本地存储），换个设备不会同步，但同一台电脑关掉再打开还在。</p>" +
+      "</div>" +
+      '<div class="card card--outlined" style="margin-bottom:18px"><h3 style="margin-top:0">我的进度</h3>' +
+        '<p>已完成 <strong>' + done + " / " + TOTAL + "</strong> 节课。" +
+        (done < TOTAL ? " 继续加油，慢慢来，不着急。" : " 你已学完全部课程，可以去折腾自己的项目啦！") + "</p>" +
+        '<button class="outlined-button" id="resetProgress"><span class="icon" data-icon="refresh"></span>重置我的学习进度</button>' +
+      "</div>" +
+      '<div class="card card--outlined"><h3 style="margin-top:0">小提示</h3>' +
+        "<ul>" +
+        "<li>亮色/暗色点右上角图标切换，会记住你的偏好。</li>" +
+        "<li>右上角放大镜可以全局搜索课程、代码、术语。</li>" +
+        "<li>代码里的 <code>Scanner</code>（键盘输入）在浏览器运行器里无法交互，先用不需要输入的例子练手。</li>" +
+        "<li>遇到看不懂的词，到「速查表」或「报错翻译」页查。</li>" +
+        "</ul></div>";
+    Icons.paint($("#view-about"));
+    $("#resetProgress").addEventListener("click", () => {
+      learned = new Set(); LS.set("java_learned", []);
+      snack("学习进度已重置");
+      renderAbout();
+    });
+  }
+
+  /* ---------- 浏览器内运行 Java（CheerpJ） ---------- */
+  let cjReady = null;
+  function ensureCJ() {
+    if (cjReady) return cjReady;
+    cjReady = (async () => {
+      const start = Date.now();
+      while (typeof cheerpjInit === "undefined" && Date.now() - start < 15000) {
+        await new Promise((r) => setTimeout(r, 300));
+      }
+      if (typeof cheerpjInit === "undefined") throw new Error("NO_CJ");
+      await cheerpjInit();
+      return true;
+    })();
+    return cjReady;
+  }
+  function extractMainClass(src) {
+    let m = src.match(/public\s+class\s+([A-Za-z_$][A-Za-z0-9_$]*)/);
+    if (m) return m[1];
+    m = src.match(/class\s+([A-Za-z_$][A-Za-z0-9_$]*)/);
+    return m ? m[1] : null;
+  }
+  async function runJava(source, outEl, statusEl) {
+    statusEl.textContent = "正在准备……";
+    let cls = extractMainClass(source);
+    if (!cls) {
+      outEl.innerHTML = '<span class="err">找不到可运行的类。请确保代码里有一个包含 `public static void main` 的类（建议类名 Main）。</span>';
+      statusEl.textContent = "无法运行";
+      return;
+    }
+    try {
+      statusEl.textContent = "首次运行需联网加载 Java 运行环境，稍等几秒……";
+      await ensureCJ();
+    } catch (e) {
+      outEl.innerHTML = '<span class="err">无法加载浏览器内的 Java 运行环境（CheerpJ）。\n请确认电脑已联网；或者把代码复制到本地 JDK 运行。\n（你依然可以随时复制本页任何代码。）</span>';
+      statusEl.textContent = "运行环境不可用";
+      return;
+    }
+    cheerpjAddStringFile("/app/" + cls + ".java", source);
+    const origLog = console.log, origErr = console.error, origWarn = console.warn;
+    const lines = [];
+    const sink = function () { lines.push(Array.prototype.map.call(arguments, String).join(" ")); };
+    console.log = sink; console.error = sink; console.warn = sink;
+    outEl.textContent = "";
+    statusEl.textContent = "运行中……";
+    try {
+      await cheerpjRunMain(cls, "/app/");
+    } catch (e) {
+      lines.push("运行出错：" + (e && e.message ? e.message : String(e)));
+    } finally {
+      console.log = origLog; console.error = origErr; console.warn = origWarn;
+    }
+    const txt = lines.join("\n");
+    outEl.textContent = txt || "（程序没有输出。如果用了 Scanner 读键盘，浏览器里无法输入，请改用不需要输入的例子。）";
+    statusEl.textContent = "运行完成";
+  }
+
+  /* ---------- 代码运行器（Playground） ---------- */
+  function renderPlayground() {
+    const defaultCode = 'public class Main {\n    public static void main(String[] args) {\n        System.out.println("你好，我是浏览器里跑起来的 Java！");\n        int sum = 0;\n        for (int i = 1; i <= 5; i++) sum += i;\n        System.out.println("1 到 5 的和 = " + sum);\n    }\n}';
+    const wrap = document.createElement("div");
+    wrap.innerHTML =
+      '<div class="section-title"><span class="icon" data-icon="terminal"></span><h2>代码运行器（在浏览器里跑 Java）</h2></div>' +
+      '<p class="muted">在这里写 Java，点“运行”，结果直接显示在下面。首次运行需要联网加载运行环境。类名请用 <code>Main</code>，入口方法用标准写法。</p>' +
+      '<p class="callout callout--warn" style="margin-top:10px"><span class="icon" data-icon="warning"></span><div>注意：用到 <code>Scanner</code> 读键盘的程序在浏览器里<strong>无法输入会卡住</strong>，请改用不需要键盘输入的例子（如循环、数组、打印类）。</div></p>' +
+      '<div class="playground">' +
+        '<div class="playground__editor"><textarea id="pgCode" spellcheck="false">' + esc(defaultCode) + "</textarea></div>" +
+        '<div class="playground__run">' +
+          '<button class="filled-button" id="pgRun"><span class="icon" data-icon="play"></span>运行</button>' +
+          '<button class="tonal-button" id="pgClear"><span class="icon" data-icon="refresh"></span>清空</button>' +
+          '<button class="outlined-button" id="pgSample"><span class="icon" data-icon="sparkles"></span>换成示例</button>' +
+          '<span class="run-status" id="pgStatus">就绪</span>' +
+        "</div>" +
+        '<div class="playground__out" id="pgOut">// 运行结果会显示在这里</div>' +
+      "</div>";
+    return wrap;
+  }
+  // 运行器作为浮层（可随时打开），也嵌入部分页面
+  let pgMounted = false;
+  function openPlayground() {
+    let host = $("#playgroundHost");
+    if (!host) {
+      host = document.createElement("div");
+      host.id = "playgroundHost";
+      host.className = "card";
+      host.style.cssText = "position:fixed;right:16px;bottom:84px;width:min(560px,92vw);max-height:80vh;overflow:auto;z-index:55;box-shadow:var(--md-sys-elevation-3)";
+      document.body.appendChild(host);
+    }
+    if (pgMounted) { host.hidden = false; return; }
+    pgMounted = true;
+    host.innerHTML = "";
+    const inner = renderPlayground();
+    // 加关闭按钮
+    const head = document.createElement("div");
+    head.style.cssText = "display:flex;justify-content:space-between;align-items:center";
+    head.innerHTML = '<strong style="display:flex;gap:8px;align-items:center"><span class="icon" data-icon="terminal"></span>代码运行器</strong>' +
+      '<button class="icon-button" id="pgClose"><span class="icon" data-icon="close"></span></button>';
+    host.appendChild(head);
+    host.appendChild(inner);
+    Icons.paint(host);
+    $("#pgClose").addEventListener("click", () => (host.hidden = true));
+    $("#pgRun").addEventListener("click", () => runJava($("#pgCode").value, $("#pgOut"), $("#pgStatus")));
+    $("#pgClear").addEventListener("click", () => ($("#pgCode").value = ""));
+    $("#pgSample").addEventListener("click", () => {
+      $("#pgCode").value = 'public class Main {\n    public static void main(String[] args) {\n        for (int i = 1; i <= 9; i++) {\n            for (int j = 1; j <= i; j++) {\n                System.out.print(j + "x" + i + "=" + (i*j) + "  ");\n            }\n            System.out.println();\n        }\n    }\n}';
+    });
+  }
+
+  function runInPlayground(code) {
+    openPlayground();
+    const host = $("#playgroundHost");
+    host.hidden = false;
+    if (code) $("#pgCode").value = code;
+    runJava($("#pgCode").value, $("#pgOut"), $("#pgStatus"));
+  }
+
+  /* ---------- 搜索 ---------- */
+  function openSearch() {
+    const drawer = $("#searchDrawer");
+    drawer.hidden = false;
+    requestAnimationFrame(() => drawer.classList.add("open"));
+    $("#scrim").classList.add("show");
+    $("#searchInput").value = "";
+    $("#searchResults").innerHTML = '<p class="muted" style="padding:8px">输入关键词，例如：循环、数组、NullPointerException、record……</p>';
+    setTimeout(() => $("#searchInput").focus(), 50);
+  }
+  function closeSearch() {
+    const drawer = $("#searchDrawer");
+    drawer.classList.remove("open");
+    $("#scrim").classList.remove("show");
+    setTimeout(() => (drawer.hidden = true), 250);
+  }
+  function doSearch(kw) {
+    kw = kw.trim().toLowerCase();
+    const box = $("#searchResults");
+    if (!kw) { box.innerHTML = ""; return; }
+    const res = [];
+    ALL_LESSONS.forEach((l) => {
+      const hay = (l.title + " " + l.summary + " " + l.level + " " + (l.sections || []).map((s) => s.c || "").join(" ")).toLowerCase();
+      if (hay.includes(kw)) res.push({ src: "课程", title: l.title, sub: l.stageTitle + " · " + l.level, go: "lesson:" + l.stageId + "::" + l.id });
+    });
+    CODE_LIB.forEach((c) => c.items.forEach((it) => {
+      if ((it.name + " " + it.desc + " " + it.code).toLowerCase().includes(kw))
+        res.push({ src: "代码库 · " + c.cat, title: it.name, sub: it.desc, go: "codelib" });
+    }));
+    GLOSSARY.forEach((g) => {
+      if ((g.zh + " " + g.en + " " + g.c).toLowerCase().includes(kw))
+        res.push({ src: "术语", title: g.zh + " / " + g.en, sub: g.c, go: "cheatsheet" });
+    });
+    if (!res.length) { box.innerHTML = '<p class="muted" style="padding:8px">没找到相关内容，换个词试试。</p>'; return; }
+    box.innerHTML = res.slice(0, 40).map((r) =>
+      '<div class="search-result" data-go="' + esc(r.go) + '"><span class="src">' + esc(r.src) + "</span><h4>" + esc(r.title) + "</h4><p>" + esc(r.sub) + "</p></div>").join("");
+  }
+
+  /* ---------- 全局事件委托 ---------- */
+  function bindGlobal() {
+    document.addEventListener("click", (e) => {
+      const t = e.target;
+      const copyLib = t.closest("[data-copy-lib]");
+      if (copyLib) {
+        const [ci, ii] = copyLib.dataset.copyLib.split("::").map(Number);
+        copyText(CODE_LIB[ci].items[ii].code); return;
+      }
+      const copyBtn = t.closest("[data-copy]");
+      if (copyBtn) { copyText(codeStore[copyBtn.dataset.copy]); return; }
+      const viewBtn = t.closest("[data-view]");
+      if (viewBtn) { showView(viewBtn.dataset.view); return; }
+      const lessonBtn = t.closest("[data-lesson]");
+      if (lessonBtn) { const [s, l] = lessonBtn.dataset.lesson.split("::"); openLesson(s, l); return; }
+      const learnBtn = t.closest("[data-learn]");
+      if (learnBtn) { toggleLearned(learnBtn.dataset.learn); return; }
+      const checkinBtn = t.closest("[data-checkin]");
+      if (checkinBtn) { doCheckin(); return; }
+      const quizOpt = t.closest(".quiz__opt");
+      if (quizOpt && !quizOpt.disabled) {
+        const card = quizOpt.closest(".quiz");
+        answerQuiz(+card.dataset.qindex, +quizOpt.dataset.opt, card); return;
+      }
+      const sr = t.closest(".search-result");
+      if (sr) {
+        const go = sr.dataset.go;
+        closeSearch();
+        if (go.startsWith("lesson:")) { const [, sl] = go.split(":"); const [s, l] = sl.split("::"); showView("learn"); openLesson(s, l); }
+        else showView(go);
+        return;
+      }
+      if (t.closest("#searchClose") || t.closest("#searchButton")) {
+        if (t.closest("#searchClose")) closeSearch(); else openSearch();
+        return;
+      }
+      if (t.closest("#pgClose")) { $("#playgroundHost").hidden = true; return; }
+      if (t.closest("[data-run-pg]")) { runInPlayground(""); return; }
+    });
+
+    // 运行器：模板“去运行器”
+    document.addEventListener("click", (e) => {
+      if (e.target.closest("#runGenBtn")) {
+        generateTpl();
+        runInPlayground(lastGenCode);
+      }
+    });
+
+    $("#searchInput").addEventListener("input", (e) => doSearch(e.target.value));
+    $("#scrim").addEventListener("click", closeSearch);
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSearch(); });
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => snack("已复制到剪贴板")).catch(() => fallbackCopy(text));
+    } else fallbackCopy(text);
+  }
+  function fallbackCopy(text) {
+    const ta = document.createElement("textarea");
+    ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); snack("已复制到剪贴板"); } catch (e) { snack("复制失败，请手动选择"); }
+    document.body.removeChild(ta);
+  }
+
+  /* ---------- 启动 ---------- */
+  function init() {
+    $("#menuButton").style.display = "none";
+    initTheme();
+    bindGlobal();
+    // 给导航项加 data-view（HTML 已写，但确保）
+    Icons.paint(document);
+    showView("home");
+    // 暴露一个“运行器”入口：在首页工具区已可点；这里加全局快捷键 Ctrl/Cmd+Enter 也可
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+  else init();
+})();
