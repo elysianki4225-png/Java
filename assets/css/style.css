@@ -468,3 +468,20 @@ textarea { resize: vertical; min-height: 120px; font-family: var(--font-mono); }
 /* ---------- 上一课/下一课 ---------- */
 .lesson-nav { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 28px; }
 .lesson-nav button { max-width: 100%; }
+
+/* ---------- 速查表详解（点开每个） ---------- */
+.cheat-list { display: grid; gap: 10px; }
+.cheat-item { background: var(--md-sys-color-surface-container); border: 1px solid var(--md-sys-color-outline-variant); border-radius: var(--md-sys-rounded-md); overflow: hidden; }
+.cheat-item.open { border-color: var(--md-sys-color-primary); }
+.cheat-head { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 14px 16px; background: transparent; border: none; cursor: pointer; font-family: var(--font-sans); color: var(--md-sys-color-on-surface); }
+.cheat-head:hover { background: var(--md-sys-color-surface-container-high); }
+.cheat-head code { font-family: var(--font-mono); font-size: .9rem; flex-shrink: 0; }
+.cheat-short { flex: 1; font-size: .9rem; color: var(--md-sys-color-on-surface-variant); }
+.cheat-arrow { width: 22px; height: 22px; flex-shrink: 0; color: var(--md-sys-color-on-surface-variant); transition: transform .2s; }
+.cheat-item.open .cheat-arrow { transform: rotate(180deg); }
+.cheat-detail { padding: 4px 16px 16px; border-top: 1px solid var(--md-sys-color-outline-variant); }
+.cheat-sec { margin-top: 14px; }
+.cheat-sec h4 { margin: 0 0 8px; font-size: .95rem; color: var(--md-sys-color-primary); }
+.cheat-sec p { margin: 0; }
+.cheat-sec ul { margin: 0; padding-left: 20px; }
+.cheat-sec li { margin-bottom: 4px; }
