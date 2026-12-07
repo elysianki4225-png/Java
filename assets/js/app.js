@@ -20,7 +20,17 @@
   };
 
   const prefersReducedMotion = () => window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const scrollBehavior = () => prefersReducedMotion() ? "auto" : "smooth";
+
+  // 进入动画只装饰内容，不延迟页面或交互；连续切换时取消旧动画。
+  let viewAnimation;
+  function animateView(view) {
+    if (viewAnimation) { viewAnimation.cancel(); viewAnimation = null; }
+    if (!view || prefersReducedMotion() || typeof view.animate !== "function") return;
+    viewAnimation = view.animate([
+      { opacity: 0.75, transform: "translateY(9px)" },
+      { opacity: 1, transform: "translateY(0)" }
+    ], { duration: 220, easing: "cubic-bezier(.16, 1, .3, 1)" });
+  }
 
   /* ---------- 状态 ---------- */
   let learned = new Set(LS.get("java_learned", []));
@@ -71,12 +81,21 @@
   }
 
   /* ---------- 提示条 ---------- */
-  let snackTimer;
+  let snackTimer, snackHideTimer, snackFrame;
   function snack(msg) {
     const el = $("#snackbar");
-    el.textContent = msg; el.hidden = false; el.classList.add("show");
-    clearTimeout(snackTimer);
-    snackTimer = setTimeout(() => { el.classList.remove("show"); setTimeout(() => (el.hidden = true), 250); }, 2200);
+    clearTimeout(snackTimer); clearTimeout(snackHideTimer);
+    if (snackFrame) cancelAnimationFrame(snackFrame);
+    el.textContent = msg;
+    el.hidden = false;
+    // 建立显示前的样式，再进入，确保首次也有过渡。
+    if (!el.classList.contains("show")) el.getBoundingClientRect();
+    if (prefersReducedMotion()) el.classList.add("show");
+    else snackFrame = requestAnimationFrame(() => { el.classList.add("show"); snackFrame = null; });
+    snackTimer = setTimeout(() => {
+      el.classList.remove("show");
+      snackHideTimer = setTimeout(() => (el.hidden = true), prefersReducedMotion() ? 0 : 200);
+    }, 2200);
   }
 
   /* ---------- 主题 ---------- */
@@ -94,6 +113,10 @@
     $("#themeToggle").addEventListener("click", () => {
       const cur = document.documentElement.getAttribute("data-theme");
       applyTheme(cur === "dark" ? "light" : "dark");
+      const icon = $("#themeToggle .icon");
+      if (!prefersReducedMotion() && icon && typeof icon.animate === "function") {
+        icon.animate([{ transform: "rotate(-35deg) scale(.75)", opacity: .5 }, { transform: "rotate(0) scale(1)", opacity: 1 }], { duration: 220, easing: "cubic-bezier(.16, 1, .3, 1)" });
+      }
     });
   }
 
@@ -105,13 +128,13 @@
       if (active) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
     });
   }
-  function showView(view) {
+  function showView(view, options = {}) {
     state.view = view;
     ["home", "learn", "codelib", "cheatsheet", "translator", "generator", "genius", "versions", "about"].forEach((v) => {
       $("#view-" + v).hidden = v !== view;
     });
     setActiveNav(view);
-    window.scrollTo({ top: 0, behavior: scrollBehavior() });
+    if (!options.keepScroll) window.scrollTo({ top: 0, behavior: "auto" });
     if (view === "home") renderHome();
     if (view === "learn") renderLearn();
     if (view === "codelib") renderCodelib();
@@ -121,6 +144,7 @@
     if (view === "genius") renderGenius();
     if (view === "versions") renderVersions();
     if (view === "about") renderAbout();
+    animateView($("#view-" + view));
   }
 
   /* ---------- 首页 ---------- */
@@ -265,7 +289,8 @@
       "</div>" +
       '<div class="lesson-body">' + sections + "</div>" + quizHtml + navHtml;
     Icons.paint($("#view-learn"));
-    window.scrollTo({ top: 0, behavior: scrollBehavior() });
+    window.scrollTo({ top: 0, behavior: "auto" });
+    animateView($("#view-learn"));
   }
 
   function renderSection(sec) {
@@ -426,7 +451,7 @@
       const animation = detail.animate([
         { height: fromHeight + "px", opacity: open && wasHidden ? 0 : 1 },
         { height: targetHeight + "px", opacity: open ? 1 : 0 }
-      ], { duration: 280, easing: "cubic-bezier(.2, 0, 0, 1)", fill: "both" });
+      ], { duration: 220, easing: "cubic-bezier(.16, 1, .3, 1)", fill: "both" });
       detailAnimations.set(detail, animation);
       animation.onfinish = () => {
         if (detailAnimations.get(detail) !== animation) return;
@@ -877,23 +902,26 @@
   }
 
   /* ---------- 搜索 ---------- */
-  let searchCloseTimer;
+  let searchCloseTimer, searchFrame;
   function openSearch() {
     clearTimeout(searchCloseTimer);
+    if (searchFrame) cancelAnimationFrame(searchFrame);
     const drawer = $("#searchDrawer");
     drawer.hidden = false;
-    requestAnimationFrame(() => drawer.classList.add("open"));
+    drawer.getBoundingClientRect(); // 固定关闭位置，下一帧才能平滑进入。
+    searchFrame = requestAnimationFrame(() => { drawer.classList.add("open"); searchFrame = null; });
     $("#scrim").classList.add("show");
     $("#searchInput").value = "";
     $("#searchResults").innerHTML = '<p class="muted" style="padding:8px">输入关键词，例如：循环、数组、NullPointerException、record……</p>';
-    setTimeout(() => $("#searchInput").focus(), 50);
+    setTimeout(() => { if (!drawer.hidden && drawer.classList.contains("open")) $("#searchInput").focus(); }, 50);
   }
   function closeSearch() {
     const drawer = $("#searchDrawer");
+    if (searchFrame) { cancelAnimationFrame(searchFrame); searchFrame = null; }
     drawer.classList.remove("open");
     $("#scrim").classList.remove("show");
     clearTimeout(searchCloseTimer);
-    searchCloseTimer = setTimeout(() => (drawer.hidden = true), 250);
+    searchCloseTimer = setTimeout(() => (drawer.hidden = true), prefersReducedMotion() ? 0 : 220);
   }
   function doSearch(kw) {
     kw = kw.trim().toLowerCase();
@@ -925,8 +953,35 @@
       '<div role="button" tabindex="0" class="search-result" data-go="' + esc(r.go) + '"><span class="src">' + esc(r.src) + "</span><h4>" + esc(r.title) + "</h4><p>" + esc(r.sub) + "</p></div>").join("");
   }
 
+  // 可感知的触点反馈，完全不阻塞原本的点击/键盘行为。
+  const pressableSelector = ".filled-button, .tonal-button, .outlined-button, .chip-button, .icon-button, .copy-btn, .nav-item, .tool-card, .stage-card, .cheat-head, .lesson-row, .quiz__opt, .search-result";
+  function showPressFeedback(target, clientX, clientY) {
+    if (prefersReducedMotion() || !target || target.disabled) return;
+    const bounds = target.getBoundingClientRect();
+    const size = Math.max(bounds.width, bounds.height) * 1.6;
+    const wave = document.createElement("span");
+    wave.className = "press-wave";
+    wave.setAttribute("aria-hidden", "true");
+    wave.style.width = wave.style.height = size + "px";
+    wave.style.left = (clientX == null ? bounds.width / 2 : clientX - bounds.left) + "px";
+    wave.style.top = (clientY == null ? bounds.height / 2 : clientY - bounds.top) + "px";
+    target.classList.add("motion-pressable");
+    target.appendChild(wave);
+    wave.addEventListener("animationend", () => wave.remove(), { once: true });
+    setTimeout(() => wave.remove(), 550);
+  }
+
   /* ---------- 全局事件委托 ---------- */
   function bindGlobal() {
+    document.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 || !e.target.closest) return;
+      showPressFeedback(e.target.closest(pressableSelector), e.clientX, e.clientY);
+    });
+    document.addEventListener("keydown", (e) => {
+      if (!e.repeat && (e.key === "Enter" || e.key === " ") && e.target.matches(pressableSelector)) {
+        showPressFeedback(e.target, null, null);
+      }
+    });
     document.addEventListener("click", (e) => {
       const t = e.target;
       const copyLib = t.closest("[data-copy-lib]");
@@ -938,9 +993,9 @@
       if (copyBtn) { copyText(codeStore[copyBtn.dataset.copy]); return; }
       const stageBtn = t.closest("[data-stage]");
       if (stageBtn) {
-        showView("learn");
+        showView("learn", { keepScroll: true });
         const stage = document.getElementById("stage-" + stageBtn.dataset.stage);
-        if (stage) stage.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
+        if (stage) stage.scrollIntoView({ behavior: "auto", block: "start" });
         return;
       }
       const viewBtn = t.closest("[data-view]");
