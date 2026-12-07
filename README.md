@@ -46,6 +46,7 @@ index.html                  页面骨架 + M3 导航
 assets/css/style.css        网站组件、配色变量、响应式和交互动效
 assets/css/cheatsheet.css   速查表专用布局与阅读样式
 assets/css/theme-transition.css  主题扩散动画与兼容回退
+assets/css/browser-polish.css    浏览器原生控件、焦点和触屏适配
 assets/js/icons.js          全部 SVG 图标
 assets/js/data.js           基础学习内容（42课/代码库/速查表/术语/版本/报错）
 assets/js/nanny-new.js      新增阶段（阶段零开局 + 阶段九 Java 27）
@@ -76,5 +77,7 @@ tests/ui.test.cjs           DOM 交互与性能相关回归测试
 
 - 亮暗配色变量集中在 `style.css` 开头；`theme-transition.css` 负责从主题按钮位置扩散的 View Transition；不支持时回退为颜色渐变。用户选择“减少动态效果”时不运行动画。
 - 速查详情首次展开才生成；批量展开和搜索的匹配项分帧处理，并可被新操作或离开页面中断。修改速查逻辑时保持这个取消机制。
+- 搜索和移动导航打开时限制键盘焦点范围；关闭时恢复触发按钮，选择结果后将焦点移到主内容。搜索课程索引首次使用时建立并复用。
+- 浏览器 `theme-color` 和 `color-scheme` 与站点主题同步；浏览器是否着色地址栏由浏览器和系统决定。
 - 代码复制直接读取对应代码块的文本，不要重新引入持续增长的全局代码缓存。
 - `npm test` 覆盖速查延迟生成、复制、批量任务取消、搜索、主题快速切换、减少动态效果以及运行器延迟加载与失败重试。它使用模拟 DOM，不能代替真实浏览器的视觉、性能和长期内存测试。

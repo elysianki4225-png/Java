@@ -551,7 +551,7 @@ import { runJava } from "./core/java-runner.js";
       host = document.createElement("div");
       host.id = "playgroundHost";
       host.className = "card";
-      host.style.cssText = "position:fixed;right:16px;bottom:84px;width:min(560px,92vw);max-height:80vh;overflow:auto;z-index:55;box-shadow:var(--md-sys-elevation-3)";
+      host.style.cssText = "position:fixed;right:max(16px,env(safe-area-inset-right));bottom:calc(84px + env(safe-area-inset-bottom));width:min(560px,92vw);max-height:80vh;overflow:auto;z-index:55;box-shadow:var(--md-sys-elevation-3)";
       document.body.appendChild(host);
     }
     if (pgMounted) { host.hidden = false; return; }
@@ -582,57 +582,96 @@ import { runJava } from "./core/java-runner.js";
     runJava($("#pgCode").value, $("#pgOut"), $("#pgStatus"));
   }
 
-  function openNav() {
+  let navTrigger = null;
+  let searchOpen = false;
+  let searchCloseTimer, searchFrame;
+  function openNav(event) {
+    if (searchOpen) closeSearch(false);
+    navTrigger = event.currentTarget;
     $("#navRail").classList.add("nav-rail--open");
     $("#scrim").classList.add("show");
     $("#menuButton").setAttribute("aria-expanded", "true");
     $("#mobileMore").setAttribute("aria-expanded", "true");
+    $("#navRail .nav-item").focus();
   }
-  function closeNav() {
-    $("#navRail").classList.remove("nav-rail--open");
-    $("#scrim").classList.remove("show");
+  function closeNav(restoreFocus = true) {
+    const rail = $("#navRail");
+    const wasOpen = rail.classList.contains("nav-rail--open");
+    rail.classList.remove("nav-rail--open");
+    if (!searchOpen) $("#scrim").classList.remove("show");
     $("#menuButton").setAttribute("aria-expanded", "false");
     $("#mobileMore").setAttribute("aria-expanded", "false");
+    if (wasOpen && restoreFocus && navTrigger && rail.contains(document.activeElement)) navTrigger.focus();
+    navTrigger = null;
   }
 
   /* ---------- 搜索 ---------- */
-  let searchCloseTimer, searchFrame;
   function openSearch() {
+    closeNav(false);
     clearTimeout(searchCloseTimer);
     if (searchFrame) cancelAnimationFrame(searchFrame);
     const drawer = $("#searchDrawer");
+    searchOpen = true;
+    $("#searchButton").setAttribute("aria-expanded", "true");
     drawer.hidden = false;
+    drawer.inert = false;
     drawer.getBoundingClientRect(); // 固定关闭位置，下一帧才能平滑进入。
-    searchFrame = requestAnimationFrame(() => { drawer.classList.add("open"); searchFrame = null; });
+    searchFrame = requestAnimationFrame(() => {
+      drawer.classList.add("open");
+      searchFrame = null;
+      if (searchOpen) $("#searchInput").focus();
+    });
     $("#scrim").classList.add("show");
     $("#searchInput").value = "";
+    $("#searchStatus").textContent = "";
     $("#searchResults").innerHTML = '<p class="muted" style="padding:8px">输入关键词，例如：循环、数组、NullPointerException、record……</p>';
-    setTimeout(() => { if (!drawer.hidden && drawer.classList.contains("open")) $("#searchInput").focus(); }, 50);
   }
-  function closeSearch() {
+  function closeSearch(restoreFocus = true) {
+    if (!searchOpen) return;
     const drawer = $("#searchDrawer");
+    const focusInside = drawer.contains(document.activeElement);
+    searchOpen = false;
+    $("#searchButton").setAttribute("aria-expanded", "false");
     if (searchFrame) { cancelAnimationFrame(searchFrame); searchFrame = null; }
     drawer.classList.remove("open");
-    $("#scrim").classList.remove("show");
+    if (!$("#navRail").classList.contains("nav-rail--open")) $("#scrim").classList.remove("show");
+    if (restoreFocus && focusInside) $("#searchButton").focus();
+    // 在退场时立即禁止交互；再次打开时及时恢复。
+    drawer.inert = true;
     clearTimeout(searchCloseTimer);
-    searchCloseTimer = setTimeout(() => (drawer.hidden = true), prefersReducedMotion() ? 0 : 220);
+    searchCloseTimer = setTimeout(() => { drawer.hidden = true; drawer.inert = false; }, prefersReducedMotion() ? 0 : 220);
   }
+  function trapOverlayFocus(event, container) {
+    if (event.key !== "Tab") return;
+    const items = Array.from(container.querySelectorAll('button:not(:disabled), input:not(:disabled), [role="button"][tabindex="0"]'));
+    if (!items.length) return;
+    const first = items[0], last = items[items.length - 1];
+    if (event.shiftKey && (document.activeElement === first || !container.contains(document.activeElement))) {
+      event.preventDefault(); last.focus();
+    } else if (!event.shiftKey && (document.activeElement === last || !container.contains(document.activeElement))) {
+      event.preventDefault(); first.focus();
+    }
+  }
+  // 首次搜索时生成索引，以后输入只做匹配，避免每次重复拼接全部课程内容。
+  let lessonSearchIndex;
   function doSearch(kw) {
     kw = kw.trim().toLowerCase();
     const box = $("#searchResults");
-    if (!kw) { box.innerHTML = ""; return; }
+    if (!kw) { box.innerHTML = ""; $("#searchStatus").textContent = ""; return; }
     const res = [];
-    ALL_LESSONS.forEach((l) => {
-      const secText = (l.sections || []).map((s) => {
-        let t = s.c || "";
-        if (s.code) t += " " + s.code;
-        if (s.items) t += " " + s.items.join(" ");
-        if (s.rows) t += " " + s.rows.map((r) => r.join(" ")).join(" ");
-        if (s.head) t += " " + s.head.join(" ");
-        return t;
+    if (!lessonSearchIndex) lessonSearchIndex = ALL_LESSONS.map((lesson) => {
+      const secText = (lesson.sections || []).map((section) => {
+        let text = section.c || "";
+        if (section.code) text += " " + section.code;
+        if (section.items) text += " " + section.items.join(" ");
+        if (section.rows) text += " " + section.rows.map((row) => row.join(" ")).join(" ");
+        if (section.head) text += " " + section.head.join(" ");
+        return text;
       }).join(" ");
-      const hay = (l.title + " " + l.summary + " " + l.level + " " + secText).toLowerCase();
-      if (hay.includes(kw)) res.push({ src: "课程", title: l.title, sub: l.stageTitle + " · " + l.level, go: "lesson:" + l.stageId + "::" + l.id });
+      return { lesson, text: (lesson.title + " " + lesson.summary + " " + lesson.level + " " + secText).toLowerCase() };
+    });
+    lessonSearchIndex.forEach(({ lesson: l, text }) => {
+      if (text.includes(kw)) res.push({ src: "课程", title: l.title, sub: l.stageTitle + " · " + l.level, go: "lesson:" + l.stageId + "::" + l.id });
     });
     CODE_LIB.forEach((c) => c.items.forEach((it) => {
       if ((it.name + " " + it.desc + " " + it.code).toLowerCase().includes(kw))
@@ -642,6 +681,7 @@ import { runJava } from "./core/java-runner.js";
       if ((g.zh + " " + g.en + " " + g.c).toLowerCase().includes(kw))
         res.push({ src: "术语", title: g.zh + " / " + g.en, sub: g.c, go: "cheatsheet" });
     });
+    $("#searchStatus").textContent = res.length ? "找到 " + res.length + " 条结果" + (res.length > 40 ? "，显示前 40 条" : "") : "没有找到相关内容";
     if (!res.length) { box.innerHTML = '<p class="muted" style="padding:8px">没找到相关内容，换个词试试。</p>'; return; }
     box.innerHTML = res.slice(0, 40).map((r) =>
       '<div role="button" tabindex="0" class="search-result" data-go="' + esc(r.go) + '"><span class="src">' + esc(r.src) + "</span><h4>" + esc(r.title) + "</h4><p>" + esc(r.sub) + "</p></div>").join("");
@@ -697,7 +737,12 @@ import { runJava } from "./core/java-runner.js";
         return;
       }
       const viewBtn = t.closest("[data-view]");
-      if (viewBtn) { closeNav(); showView(viewBtn.dataset.view); return; }
+      if (viewBtn) {
+        const wasOpen = $("#navRail").classList.contains("nav-rail--open");
+        closeNav(false); showView(viewBtn.dataset.view);
+        if (wasOpen) $("#content").focus({ preventScroll: true });
+        return;
+      }
       const lessonBtn = t.closest("[data-lesson]");
       if (lessonBtn) { const [s, l] = lessonBtn.dataset.lesson.split("::"); openLesson(s, l); return; }
       const learnBtn = t.closest("[data-learn]");
@@ -712,9 +757,10 @@ import { runJava } from "./core/java-runner.js";
       const sr = t.closest(".search-result");
       if (sr) {
         const go = sr.dataset.go;
-        closeSearch();
+        closeSearch(false);
         if (go.startsWith("lesson:")) { const [s, l] = go.slice("lesson:".length).split("::"); showView("learn"); openLesson(s, l); }
         else showView(go);
+        $("#content").focus({ preventScroll: true });
         return;
       }
       if (t.closest("#searchClose") || t.closest("#searchButton")) {
@@ -736,9 +782,15 @@ import { runJava } from "./core/java-runner.js";
     $("#searchInput").addEventListener("input", (e) => doSearch(e.target.value));
     $("#menuButton").addEventListener("click", openNav);
     $("#mobileMore").addEventListener("click", openNav);
+    const desktop = window.matchMedia && window.matchMedia("(min-width: 861px)");
+    if (desktop && desktop.addEventListener) desktop.addEventListener("change", (event) => {
+      if (event.matches) closeNav(false);
+    });
     $("#scrim").addEventListener("click", () => { closeSearch(); closeNav(); });
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") { closeSearch(); closeNav(); }
+      if (searchOpen) trapOverlayFocus(e, $("#searchDrawer"));
+      else if ($("#navRail").classList.contains("nav-rail--open")) trapOverlayFocus(e, $("#navRail"));
       if ((e.key === "Enter" || e.key === " ") && e.target.matches('[role="button"]')) {
         e.preventDefault(); e.target.click();
       }
