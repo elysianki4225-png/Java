@@ -27,6 +27,7 @@ try {
         });
         await page.goto(base, { waitUntil: 'networkidle' });
         await page.waitForSelector('#petCharacter');
+        await page.waitForFunction(() => { const art = document.querySelector('#petArt'); return art.complete && art.naturalWidth > 0; });
         for (const view of ['home', 'learn', 'codelib', 'cheatsheet', 'translator', 'playground', 'roadmap', 'guides', 'about']) {
           await page.evaluate(view => document.querySelector(`#navRail [data-view="${view}"]`).click(), view);
           const overflow = await page.evaluate(() => ({ width: innerWidth, scroll: document.documentElement.scrollWidth, elements: [...document.querySelectorAll('body *')].filter(el => { const r = el.getBoundingClientRect(); return r.width && r.right > innerWidth + 1; }).sort((a, b) => b.getBoundingClientRect().right - a.getBoundingClientRect().right).slice(0, 12).map(el => ({ tag: el.tagName, class: el.className?.baseVal ?? el.className, id: el.id, right: el.getBoundingClientRect().right })) }));
@@ -61,6 +62,16 @@ try {
         assert.equal(await page.locator('#lettersDrawer').isVisible(), true);
         const rect = await page.locator('#lettersDrawer').boundingBox();
         assert.ok(rect.x >= 0 && rect.x + rect.width <= viewport.width + 1, `${name} drawer overflow`);
+        const headerBefore = await page.locator('.letters-top').boundingBox();
+        await page.locator('.letters-scroll').evaluate(element => { element.scrollTop = 800; });
+        assert.ok(await page.locator('.letters-scroll').evaluate(element => element.scrollTop > 0), '信纸内容可滚动');
+        const headerAfter = await page.locator('.letters-top').boundingBox();
+        assert.ok(Math.abs(headerBefore.y - headerAfter.y) < 1, '滚动时标题位置保持不变');
+        assert.equal(await page.evaluate(() => {
+          const top = document.querySelector('.letters-top').getBoundingClientRect();
+          return !!document.elementFromPoint(top.left + 5, top.top + 5)?.closest('.letters-top');
+        }), true, '标题上方没有露出滚动内容');
+
         await page.keyboard.press('Escape');
         assert.equal(await page.locator('#lettersOverlay').isHidden(), true);
         await page.locator('#petCharacter').click({ button: 'right', force: true });

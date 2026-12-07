@@ -48,6 +48,18 @@ npm run preview  # 预览构建产物
 
 构建产物是静态网站。GitHub Pages 在 **Settings → Pages → Source** 选择 **GitHub Actions**；仓库已提供检查和部署流程，相对资源路径支持项目子目录。首次设置需要仓库管理员操作。
 
+### Cloudflare Pages 部署与图片排查
+
+桌宠图片已包含在仓库的 `public/pet/` 中，不需要另外从外站下载。Vite 构建时会将它们复制到 **`dist/pet/`**，因此部署时不能只上传 `index.html` 或 `dist/assets/`。
+
+- **连接 Git 仓库构建**：在 Cloudflare Pages 项目构建设置中，将项目根目录设为包含 `package.json` 的目录，构建命令设为 `npm ci && npm run build`，构建输出目录设为 `dist`。设置环境变量 `NODE_VERSION=22.22.3`（或其他符合上方要求的版本），然后重新部署。
+- **手动上传**：在本机先运行 `npm ci` 和 `npm run build`，然后上传整个 `dist/` 的内容；若使用 ZIP，压缩包顶层应直接包含 `index.html`、`assets/` 和 `pet/`，而不是只上传源码 ZIP 或再嵌套一层 `dist/`。在 macOS、Windows 和 Linux 上均要保留目录与文件名大小写。
+- **检查线上图片**：打开部署站点下的 `pet/characters/reimu.png`（例如站点在根目录时访问 `https://你的域名/pet/characters/reimu.png`）。应直接显示图片；若是 404、返回 HTML、被重定向或被拦截，请检查当前部署版本和上传的构建产物、路由/访问控制以及缓存。子路径部署时应放在对应子路径下。桌宠图片无法加载时页面会显示提示而不是破图，但提示不能代替缺失的资源。
+- 修改配置后触发一次新部署，再刷新网页；如果仍有问题，请提供站点地址、使用 Git 构建还是手动上传，以及浏览器网络面板中图片请求的状态码和 Content-Type。避免分享账号或访问密钥。
+
+本地也可运行 `npm run build && npm run test:deployment`，测试构建产物在根路径和子路径下的图片请求与解码（需按下方说明安装 Playwright 浏览器）。这不能代替线上站点的实际检查。
+
+
 ## 维护说明
 
 - `assets/js/content/lessons.js` 和 `programming.js` 分别维护前端、C、Python 课程；`content.js` 从课程生成速查、代码库和术语。`expanded-tracks.js` 维护新增入门课，`guides.js` 维护资源与工具，`careers.js` 维护带日期和口径的就业资料；`content/java/` 包含恢复的旧版 Java 资料及适配层；非前端课程和繁体转换词库按需加载。添加课程时应填写完整概念、术语、代码、拆解、结果、练习、注意事项及测验，并说明运行前提。
