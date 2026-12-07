@@ -25,10 +25,11 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium firefox webkit
+      - run: npm run build
       - name: Run browser smoke tests
         run: |
           set +e
-          npm run test:browser > browser-smoke.log 2>&1
+          npm run test:browser > browser-smoke.log 2>&1 && npm run test:deployment >> browser-smoke.log 2>&1
           status=$?
           cat browser-smoke.log
           if [ "$status" -ne 0 ]; then

@@ -17,7 +17,7 @@ const characters = [
 ];
 const defaultCharacter = characters.find(item => item.id === 'reimu');
 // Inline bounds are a defensive fallback if a client retains an older stylesheet.
-const artwork = `<span class="pet-stage" style="position:relative;display:block;width:100%;height:100%"><img class="pet-art" id="petArt" alt="" draggable="false" style="width:100%;height:100%;object-fit:contain"><canvas class="pet-rig" id="petRig" hidden aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none"></canvas><img class="pet-transition" id="petTransition" alt="" draggable="false" style="position:absolute;inset:0;width:100%;height:100%;max-width:100%;object-fit:contain;pointer-events:none;opacity:0"></span>`;
+const artwork = `<span class="pet-stage" style="position:relative;display:block;width:100%;height:100%"><img class="pet-art" id="petArt" alt="" draggable="false" style="width:100%;height:100%;object-fit:contain"><canvas class="pet-rig" id="petRig" hidden aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none"></canvas><span class="pet-image-fallback" id="petImageFallback" hidden aria-hidden="true">图片暂时无法加载<br>点击仍可互动</span><img class="pet-transition" id="petTransition" alt="" draggable="false" style="position:absolute;inset:0;width:100%;height:100%;max-width:100%;object-fit:contain;pointer-events:none;opacity:0"></span>`;
 const isBedtime = date => date.getHours() >= 21 || date.getHours() < 6;
 const messages = [
   '慢一点也没关系，你已经在前进了。', '遇到难题不是退步，先把它拆小一点吧。', '今天能坚持到这里，已经很棒啦。',
@@ -45,7 +45,11 @@ export function initStudyPet() {
   const bubble = $('#petBubble'), menu = $('#petMenu'), menuToggle = $('#petMenuToggle'), character = $('#petCharacter'), clock = $('#petClock'), message = $('#petMessage');
   const select = $('#petSelect'), nameLabel = $('#petName'), modeLabel = $('#petMode'), autoToggle = $('#petAuto'), chatSelect = $('#petLanguage');
   const sleepButton = $('#petSleep'), restore = $('#petRestore'), art = $('#petArt'), transition = $('#petTransition');
+  // Vite 将 public/pet 原样复制到构建目录的 pet/，相对于站点入口解析。
   const asset = name => new URL('pet/' + name, document.baseURI).href;
+  const imageFallback = $('#petImageFallback');
+  art.addEventListener('error', () => { art.hidden = true; imageFallback.hidden = false; transition.classList.remove('is-fading'); rig.stop(); });
+  art.addEventListener('load', () => { art.hidden = false; imageFallback.hidden = true; });
   const motion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
   const stored = LS.get('study_pet', {});
   const saved = stored && typeof stored === 'object' ? stored : {};
@@ -140,7 +144,7 @@ export function initStudyPet() {
     const name = (selected.id === 'reimu' && wakeStage === 1 && selected.sit) || (selected.id === 'reimu' && wakeStage === 2 && selected.rub) || (sleeping && selected.sleep) || (!sleeping && !collapsed && !document.hidden && !reduceMotion && (pet.classList.contains('is-happy') || idleSmile) && selected.happy) || (!sleeping && !collapsed && !document.hidden && !reduceMotion && blinking && selected.blink) || ((sleeping || collapsed || document.hidden || reduceMotion) ? selected.still : (selected.animated || selected.still));
     const url = asset(name);
     if (art.src !== url) {
-      if (crossfade && art.getAttribute('src') && !reduceMotion && !document.hidden) {
+      if (crossfade && art.getAttribute('src') && art.complete && art.naturalWidth && !reduceMotion && !document.hidden) {
         transition.src = art.src;
         transition.style.animationDuration = crossfade === 'face' ? '.22s' : '.65s';
         transition.style.clipPath = crossfade === 'face' ? 'ellipse(19% 10% at 51.5% 36.5%)' : 'none';

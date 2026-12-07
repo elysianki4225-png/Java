@@ -25,10 +25,10 @@ export function initLetters({ beforeOpen }) {
   panel.innerHTML = `<button type="button" class="letters-tab" id="lettersTab" aria-controls="lettersDrawer" aria-expanded="false"><span aria-hidden="true">✦</span><span>小纸笺</span></button>
   <div class="letters-overlay" id="lettersOverlay" hidden><div class="letters-backdrop" id="lettersBackdrop"></div><aside class="letters-drawer" id="lettersDrawer" role="dialog" aria-modal="true" aria-labelledby="lettersTitle" tabindex="-1">
   <div class="letters-top"><div><span class="letters-eyebrow">A LITTLE LETTER FOR YOU</span><h2 id="lettersTitle">给你的一封信 <span aria-hidden="true">♡</span></h2></div><button type="button" id="lettersClose" class="letters-close" aria-label="关闭纸笺侧栏">×</button></div>
-  <p class="letters-intro">把这里当作一处小小的休息站。不赶路的时候，也欢迎来坐坐。 (｡･ω･｡)</p>
+  <div class="letters-scroll"><p class="letters-intro">把这里当作一处小小的休息站。不赶路的时候，也欢迎来坐坐。 (｡･ω･｡)</p>
   <div class="letters-pet" id="lettersPet"><p>桌宠在休息；想念它时，可以随时唤回。</p></div>
   <div class="letters-list">${notes.map(([title, text], index) => `<article class="letter-paper"><span class="letter-number">NOTE ${String(index + 1).padStart(2, '0')} · ✿</span><h3>${title}</h3><p>${text}</p><span class="letter-sign">给努力生活的你 ♡</span></article>`).join('')}</div>
-  <p class="letters-end">愿你带走一小片晴天。 ✦</p></aside></div>`;
+  <p class="letters-end">愿你带走一小片晴天。 ✦</p></div></aside></div>`;
   document.body.appendChild(panel);
   const tab = panel.querySelector('#lettersTab'), overlay = panel.querySelector('#lettersOverlay'), drawer = panel.querySelector('#lettersDrawer');
   const closeButton = panel.querySelector('#lettersClose'), restore = document.getElementById('petRestore'), nav = document.getElementById('lettersNav');

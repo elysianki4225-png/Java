@@ -85,3 +85,7 @@
 .pet-menu-toggle { display: none; position: absolute; right: 0; top: 0; width: 32px; height: 32px; border: 1px solid var(--md-sys-color-outline-variant); border-radius: 50%; background: var(--md-sys-color-surface); color: var(--md-sys-color-on-surface); box-shadow: 0 3px 10px rgba(30,35,60,.18); cursor: pointer; }
 @media (hover: none), (pointer: coarse) { .pet-menu-toggle:not([hidden]) { display: block; } }
 .pet-picker[hidden] { display: none; }
+
+/* 部署缺少图片或网络失败时避免浏览器显示破图边框，角色仍可互动。 */
+.pet-art[hidden], .pet-image-fallback[hidden] { display: none; }
+.pet-image-fallback { position: absolute; inset: 12% 4%; display: grid; place-content: center; padding: 8px; border: 1px solid var(--md-sys-color-outline-variant); border-radius: 18px; background: var(--md-sys-color-surface-container); color: var(--md-sys-color-on-surface-variant); font-size: .7rem; line-height: 1.6; text-align: center; }
