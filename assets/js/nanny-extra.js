@@ -1,5 +1,5 @@
 /* =========================================================
-   保姆级外挂 · 42课逐课保姆拆解
+   学习手册 · 42课逐课逐步拆解
    每课追加：逐词翻译表 + 逐行拆解 + IDEA怎么做 + 照抄模板 + 运行结果 + 避坑清单
    在 data.js 之后加载，直接往每课 sections 末尾追加。
    ========================================================= */
@@ -8,9 +8,9 @@
 
   function secs(e) {
     const out = [];
-    out.push({ t: 'text', c: '<strong>保姆拆解 · 每个词什么意思（看不懂英文就看这张表）</strong>' });
+    out.push({ t: 'text', c: '<strong>逐步拆解 · 每个词什么意思（看不懂英文就看这张表）</strong>' });
     out.push({ t: 'table', head: ['词 / 符号', '英文原意', '人话'], rows: e.w });
-    out.push({ t: 'text', c: '<strong>保姆拆解 · 逐行读（电脑就是这么一行一行读的）</strong>' });
+    out.push({ t: 'text', c: '<strong>逐步拆解 · 逐行读（电脑就是这么一行一行读的）</strong>' });
     out.push({ t: 'steps', items: e.l });
     out.push({ t: 'text', c: '<strong>在你的 IntelliJ IDEA 2026.3.1 里怎么做（照着点）</strong>' });
     out.push({ t: 'steps', items: e.i });
@@ -24,7 +24,7 @@
     l1: {
       w: [['编程 Program', 'program', '给电脑的步骤清单'], ['Java', '—', '一门编程语言，写一次处处能跑'], ['跨平台', 'cross-platform', 'Windows/苹果/手机都能跑'], ['关键字', 'keyword', 'Java预留的单词，不能当名字']],
       l: ['编程 = 告诉电脑一步步做什么，像给机器人写菜谱', 'Java = 一种语言，电脑看得懂', '跨平台 = 同一份代码，换电脑也能跑'],
-      i: ['打开本网站「学习」，从阶段零开始看', '每课先看“每个词什么意思”，再看代码', '看完一课立刻去IDEA把模板抄一遍跑一遍', '卡住了去「报错翻译」或「傻瓜生成」'],
+      i: ['打开本网站「学习」，从阶段零开始看', '每课先看“每个词什么意思”，再看代码', '看完一课立刻去IDEA把模板抄一遍跑一遍', '卡住了去「报错翻译」或「自然语言生成」'],
       c: `// 传统版（网站运行器用这个）\npublic class Main {\n    public static void main(String[] args) {\n        System.out.println("我是Java程序！");\n    }\n}`,
       r: `# 底部Run窗会出现：\n我是Java程序！\nProcess finished with exit code 0`,
       p: ['别背单词，查表就行', '别跳课，顺序看', '每课必须在IDEA里跑一遍']
@@ -39,7 +39,7 @@
     },
     l3: {
       w: [['IDEA', 'IntelliJ IDEA', '写Java的专业工具'], ['编辑器', 'editor', '写代码的地方'], ['Project', 'project', '项目：代码大本营'], ['src', 'source', '放代码的文件夹']],
-      l: ['IDEA会提示、标红、一键运行', '记事本也能写，但没提示没标红', '萌新用IDEA 2026.3.1就行'],
+      l: ['IDEA会提示、标红、一键运行', '记事本也能写，但没提示没标红', '初学者用IDEA 2026.3.1就行'],
       i: ['打开IDEA → New Project → Java', 'Name填HelloWorld，JDK选27', 'Create后看左边src文件夹', '右键src → New → Java Class建文件'],
       c: `// IDEA里新建Java Class后自动生成：\npublic class Main {\n}\n// 把main方法粘进去就能跑（见下一课）`,
       r: `# 建好项目后左边Project窗：\nHelloWorld/\n└─ src/  ← 代码住这`,
@@ -56,7 +56,7 @@
     l5: {
       w: [['编译', 'compile', '翻译：.java→.class'], ['javac', 'java compiler', '翻译官命令'], ['字节码', 'bytecode', '.class文件'], ['JVM', 'Java Virtual Machine', '跑字节码的虚拟电脑']],
       l: ['你写.java（人话）', 'javac翻译成.class（机器话）', 'java命令跑.class'],
-      i: ['IDEA里点绿色三角 = 自动编译+运行', '底部Terminal可手动：javac Main.java 再 java Main', '萌新只用绿色三角就行', '网站运行器点“运行”也是一步到位'],
+      i: ['IDEA里点绿色三角 = 自动编译+运行', '底部Terminal可手动：javac Main.java 再 java Main', '初学者只用绿色三角就行', '网站运行器点“运行”也是一步到位'],
       c: `// IDEA里不用手打命令，点绿色三角就行\n// 传统版模板：\npublic class Main {\n    public static void main(String[] args) {\n        System.out.println("编译+运行一步到位！");\n    }\n}`,
       r: `# IDEA自动完成：编译→运行\n编译+运行一步到位！`,
       p: ['别手动javac/java，IDEA代劳', '网站运行器也自动编译', '跨平台靠.class']
@@ -224,7 +224,7 @@
     l26: {
       w: [['递归', 'recursion', '自己叫自己'], ['阶乘', 'factorial', 'n!连乘'], ['结束条件', 'base case', '停下来的条件']],
       l: ['factorial(3)=3*2*1', 'n<=1停', '自己叫自己'],
-      i: ['粘贴模板改n跑一遍', '试factorial(5)', '删掉结束条件看栈溢出（点红方块停）', '萌新先知道就行'],
+      i: ['粘贴模板改n跑一遍', '试factorial(5)', '删掉结束条件看栈溢出（点红方块停）', '初学者先知道就行'],
       c: `public class Main {\n    public static void main(String[] args) {\n        System.out.println(factorial(5));\n    }\n    static int factorial(int n) {\n        if (n <= 1) return 1;\n        return n * factorial(n - 1);\n    }\n}`,
       r: `120`,
       p: ['必须有结束条件', '新手用循环更稳', '无限递归会爆栈']

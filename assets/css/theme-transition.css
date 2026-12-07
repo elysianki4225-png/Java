@@ -38,3 +38,20 @@ body, [data-theme="dark"] body {
     transition-timing-function: ease;
   }
 }
+
+/* 支持 View Transitions 的浏览器：从主题按钮位置展开新主题快照。
+   降低动态效果时不启用；不支持时由上方颜色过渡作为回退。 */
+@media (prefers-reduced-motion: no-preference) {
+  :root.theme-reveal :where(*) { transition: none !important; }
+  :root.theme-reveal::view-transition { pointer-events: none; }
+  :root.theme-reveal::view-transition-group(root) { animation-duration: 460ms; }
+  :root.theme-reveal::view-transition-old(root) { animation: none; mix-blend-mode: normal; }
+  :root.theme-reveal::view-transition-new(root) {
+    animation: theme-reveal 460ms cubic-bezier(.22, .7, .2, 1) both;
+    mix-blend-mode: normal;
+  }
+  @keyframes theme-reveal {
+    from { clip-path: circle(0 at var(--theme-origin-x) var(--theme-origin-y)); }
+    to { clip-path: circle(var(--theme-radius) at var(--theme-origin-x) var(--theme-origin-y)); }
+  }
+}

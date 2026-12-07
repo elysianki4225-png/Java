@@ -1,6 +1,6 @@
 /* =========================================================
    全站内容数据
-   - STAGES   : 8 大阶段课程（保姆级）
+   - STAGES   : 8 大阶段课程（详细）
    - CODE_LIB : 代码库（可复制可运行）
    - CHEAT    : 速查表
    - GLOSSARY : 术语表
@@ -1271,7 +1271,7 @@ const ERRORS = [
 
 
 /* =========================================================
-   傻瓜式 Java 生成器（走路java科技大挂 · 核心外挂）
+   自然语言代码生成器（Java 学习手册 · 核心工具）
    用户用大白话描述需求（语法乱也没事），引擎只抓“关键词 + 数字”，
    自动拼出能直接跑的 Java，并附大白话解释。
    params: { start, end, count, n, score, a, b, hasRange }
@@ -1574,7 +1574,7 @@ public class Main {
 
 public class Main {
     public static void main(String[] args) throws Exception {
-        Files.writeString(Path.of("note.txt"), "走路java科技大挂，牛逼！");
+        Files.writeString(Path.of("note.txt"), "开始学习 Java。");
         String content = Files.readString(Path.of("note.txt"));
         System.out.println("文件内容：" + content);
     }
@@ -1595,7 +1595,7 @@ public class Main {
 }`
         : `public class Main {
     public static void main(String[] args) {
-        System.out.println("你好，世界！我是走路java科技大挂");
+        System.out.println("你好，世界！欢迎学习 Java。");
         for (int i = 1; i <= ${p.count}; i++) {
             System.out.println("第 " + i + " 次打招呼");
         }

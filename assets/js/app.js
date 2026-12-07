@@ -105,31 +105,83 @@
     Icons.paint($("#themeToggle"));
   }
   let themeTimer;
+  let themeTransition;
+  let themeRequest = 0;
   function initTheme() {
     const saved = LS.get("java_theme", null);
     const sysDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-    applyTheme(saved || (sysDark ? "dark" : "light"));
-    // 过渡真正结束后释放临时规则；定时器仅作被中断或后台页面的兜底。
+    let requestedTheme = saved || (sysDark ? "dark" : "light");
+    applyTheme(requestedTheme);
+    const root = document.documentElement;
+    const button = $("#themeToggle");
+    function clearThemeReveal() {
+      root.classList.remove("theme-reveal");
+      root.style.removeProperty("--theme-origin-x");
+      root.style.removeProperty("--theme-origin-y");
+      root.style.removeProperty("--theme-radius");
+    }
+
+    // 不支持 View Transitions 时沿用颜色过渡；动画结束或兜底超时后清理。
     document.body.addEventListener("transitionend", (event) => {
       if (event.target === document.body && event.propertyName === "background-color") {
         clearTimeout(themeTimer);
-        document.documentElement.classList.remove("theme-changing");
+        root.classList.remove("theme-changing");
       }
     });
-    $("#themeToggle").addEventListener("click", () => {
-      const cur = document.documentElement.getAttribute("data-theme");
-      const root = document.documentElement;
+    button.addEventListener("click", () => {
+      requestedTheme = requestedTheme === "dark" ? "light" : "dark";
+      const nextTheme = requestedTheme;
+      const request = ++themeRequest;
       clearTimeout(themeTimer);
-      if (!prefersReducedMotion()) {
-        root.classList.add("theme-changing");
-        // 先应用过渡规则，再更改变量；连续点击从当前颜色继续过渡。
-        getComputedStyle(document.body).backgroundColor;
+      if (themeTransition) {
+        themeTransition.skipTransition();
+        themeTransition = null;
       }
-      applyTheme(cur === "dark" ? "light" : "dark");
-      themeTimer = setTimeout(() => root.classList.remove("theme-changing"), 1000);
-      const icon = $("#themeToggle .icon");
-      if (!prefersReducedMotion() && icon && typeof icon.animate === "function") {
-        icon.animate([{ transform: "rotate(-35deg) scale(.75)", opacity: .5 }, { transform: "rotate(0) scale(1)", opacity: 1 }], { duration: 220, easing: "cubic-bezier(.16, 1, .3, 1)" });
+      root.classList.remove("theme-changing");
+
+      if (prefersReducedMotion()) {
+        clearThemeReveal();
+        applyTheme(nextTheme);
+        return;
+      }
+      if (typeof document.startViewTransition === "function") {
+        const rect = button.getBoundingClientRect();
+        const x = rect.left + rect.width / 2;
+        const y = rect.top + rect.height / 2;
+        const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+        root.style.setProperty("--theme-origin-x", x + "px");
+        root.style.setProperty("--theme-origin-y", y + "px");
+        root.style.setProperty("--theme-radius", Math.ceil(radius) + "px");
+        root.classList.add("theme-reveal");
+        let transition;
+        try {
+          transition = document.startViewTransition(() => {
+            // 被更晚的点击取代时，旧回调不能覆盖新主题。
+            if (request === themeRequest) applyTheme(nextTheme);
+          });
+        } catch (error) {
+          // 某些嵌入环境可能暴露 API 却拒绝启动，仍需保证主题可切换。
+          clearThemeReveal();
+          root.classList.add("theme-changing");
+          getComputedStyle(document.body).backgroundColor;
+          applyTheme(nextTheme);
+          themeTimer = setTimeout(() => root.classList.remove("theme-changing"), 1000);
+          return;
+        }
+        themeTransition = transition;
+        transition.ready.catch(() => {}); // 被快速点击中断时 ready 可能拒绝。
+        const finish = () => {
+          if (themeTransition !== transition) return;
+          themeTransition = null;
+          clearThemeReveal();
+        };
+        transition.finished.then(finish, finish);
+      } else {
+        clearThemeReveal();
+        root.classList.add("theme-changing");
+        getComputedStyle(document.body).backgroundColor;
+        applyTheme(nextTheme);
+        themeTimer = setTimeout(() => root.classList.remove("theme-changing"), 1000);
       }
     });
   }
@@ -178,7 +230,7 @@
       ["cheatsheet", "layers", "速查表", "语法忘了？点开就能查"],
       ["codelib", "code", "代码库", "照着例子，动手练习"],
       ["translator", "translate", "报错翻译", "把报错换成容易懂的话"],
-      ["genius", "brain", "傻瓜生成", "用大白话生成代码"]
+      ["genius", "brain", "自然语言生成", "根据描述生成代码"]
     ].map((tool) => '<button class="tool-card" data-view="' + tool[0] + '"><span class="tool-card__icon icon" data-icon="' + tool[1] + '"></span><span><strong>' + tool[2] + '</strong><small>' + tool[3] + '</small></span><span class="tool-card__arrow icon" data-icon="chevronRight"></span></button>').join("");
 
     $("#view-home").innerHTML =
@@ -256,8 +308,8 @@
     }).join("");
 
     $("#view-learn").innerHTML =
-      '<div class="section-title"><span class="icon" data-icon="book"></span><h2>课程总览（保姆版）</h2></div>' +
-      '<p class="muted">专为27岁零基础 + IntelliJ IDEA 2026.3.1 + Java 27主流定制。按顺序一集一集看：每课都有“每个词什么意思、逐行拆解、在IDEA里怎么做、照抄模板、运行结果、避坑清单”，看完立刻在IDEA里抄一遍跑一遍。看懂就点“我学会啦”打勾，进度自动保存。</p>' +
+      '<div class="section-title"><span class="icon" data-icon="book"></span><h2>课程总览（详细版）</h2></div>' +
+      '<p class="muted">面向零基础学习者，围绕 IntelliJ IDEA 2026.3.1 和 Java 27 编写。按顺序一集一集看：每课都有“每个词什么意思、逐行拆解、在IDEA里怎么做、照抄模板、运行结果、避坑清单”，看完立刻在IDEA里抄一遍跑一遍。看懂就点“我学会啦”打勾，进度自动保存。</p>' +
       '<div class="callout callout--tip" style="margin-bottom:16px"><span class="icon" data-icon="bulb"></span><div><strong>学习顺序：</strong>先看<strong>阶段零</strong>（IDEA装JDK27、跑通第一行代码），再按阶段一到九顺序看。学完阶段九，你就是Java 27主流玩家了。</div></div>' +
       stagesHtml;
     Icons.paint($("#view-learn"));
@@ -384,7 +436,7 @@
     Icons.paint($("#view-codelib"));
   }
 
-  /* ---------- 速查表（点开每个都有保姆详解） ---------- */
+  /* ---------- 速查表（点开每个都有详细说明） ---------- */
   function cheatDetailFor(code, short) {
     if (typeof CHEAT_DETAIL !== "undefined" && CHEAT_DETAIL[code]) return CHEAT_DETAIL[code];
     return {
@@ -411,7 +463,7 @@
       '<div class="cheat-sec"><h4>完整能跑的例子（复制到 IDEA 就能用）</h4>' + codeBlock(d.example, d.lang || "java", "完整例子") + "</div>" +
       '<div class="cheat-sec"><h4>在 IDEA 2026.3.1 里怎么做</h4><p>' + esc(d.idea) + "</p></div>" +
       '<div class="cheat-sec"><h4>运行结果长什么样</h4>' + codeBlock(d.result, "bash", "运行结果") + "</div>" +
-      '<div class="cheat-sec"><h4>萌新避坑</h4><ul>' + pitfallsHtml + "</ul></div>";
+      '<div class="cheat-sec"><h4>初学者避坑</h4><ul>' + pitfallsHtml + "</ul></div>";
   }
   function renderCheat() {
     const groups = CHEAT.map((g, gi) => {
@@ -424,15 +476,15 @@
             '<span class="icon cheat-arrow" data-icon="chevronDown"></span></button>' +
           '<div class="cheat-detail" id="cheat-detail-' + gi + '-' + ri + '" hidden></div></div>';
       }).join("");
-      return '<div class="cheat-group" style="margin-bottom:22px"><div class="section-title"><span class="icon" data-icon="' + g.icon + '"></span><h2>' + esc(g.group) + '</h2><span class="tag">' + g.rows.length + " 条 · 点开看详解</span></div>" +
+      return '<div class="cheat-group"><div class="section-title"><span class="icon" data-icon="' + g.icon + '"></span><h2>' + esc(g.group) + '</h2><span class="tag">' + g.rows.length + " 条 · 点开看详解</span></div>" +
         '<div class="cheat-list">' + items + "</div></div>";
     }).join("");
 
     $("#view-cheatsheet").innerHTML =
-      '<div class="section-title"><span class="icon" data-icon="layers"></span><h2>速查表（点开每个都有详解）</h2></div>' +
-      '<p class="muted">写代码忘了怎么写？<strong>点开任意一条</strong>，都有保姆级详解：这是什么、怎么用（拼句子公式）、符号拆分（每个符号什么意思）、完整能跑的例子、在 IDEA 里怎么做、运行结果、避坑清单。看不懂英文就点开查。</p>' +
-      '<div class="filter-bar" style="align-items:center">' +
-        '<input type="search" id="cheatSearch" aria-label="搜索速查表" placeholder="过滤速查表，比如输入 for / list / record / 分号 …" style="max-width:420px;flex:1">' +
+      '<div class="section-title cheat-page-title"><span class="icon" data-icon="layers"></span><h2>Java 速查表</h2></div>' +
+      '<p class="muted">按关键词查找语法或工具，展开条目查看用法、示例、IDEA 操作与注意事项。</p>' +
+      '<div class="filter-bar cheat-toolbar">' +
+        '<input type="search" id="cheatSearch" aria-label="搜索速查表" placeholder="搜索语法、关键词或符号，例如 for、分号">' +
         '<button class="chip-button" id="cheatExpandAll"><span class="icon" data-icon="chevronDown"></span>全部展开</button>' +
         '<button class="chip-button" id="cheatCollapseAll"><span class="icon" data-icon="chevronRight"></span>全部收起</button>' +
       "</div>" +
@@ -481,6 +533,7 @@
       const previous = detailAnimations.get(detail);
       const wasHidden = detail.hidden;
       const fromHeight = shouldAnimate && !wasHidden ? detail.getBoundingClientRect().height : 0;
+      const fromOpacity = previous ? getComputedStyle(detail).opacity : (wasHidden ? 0 : 1);
       if (previous) { previous.cancel(); detailAnimations.delete(detail); }
       head.setAttribute("aria-expanded", open ? "true" : "false");
       item.classList.toggle("open", open);
@@ -495,9 +548,9 @@
       detail.style.overflow = "hidden";
       const targetHeight = open ? detail.scrollHeight + 1 : 0;
       const animation = detail.animate([
-        { height: fromHeight + "px", opacity: open && wasHidden ? 0 : 1 },
+        { height: fromHeight + "px", opacity: fromOpacity },
         { height: targetHeight + "px", opacity: open ? 1 : 0 }
-      ], { duration: 220, easing: "cubic-bezier(.16, 1, .3, 1)", fill: "both" });
+      ], { duration: open ? 200 : 150, easing: open ? "cubic-bezier(.2, .8, .2, 1)" : "cubic-bezier(.4, 0, 1, 1)", fill: "both" });
       detailAnimations.set(detail, animation);
       animation.onfinish = () => {
         if (detailAnimations.get(detail) !== animation) return;
@@ -554,7 +607,7 @@
 
     $("#view-translator").innerHTML =
       '<div class="section-title"><span class="icon" data-icon="translate"></span><h2>报错翻译器</h2></div>' +
-      '<p class="muted">把红红的报错信息整段粘进来，它会用大白话告诉你“哪儿错了、怎么改”。不用懂英文，照着改就行。</p>' +
+      '<p class="muted">粘贴完整报错信息，查看常见原因与处理建议。</p>' +
       '<div class="translator-grid">' +
         '<div><div class="field"><label>把报错贴在这里（可整段粘贴）：</label>' +
           '<textarea id="errInput" placeholder="例如：Exception in thread main java.lang.NullPointerException: Cannot invoke ..."></textarea></div>' +
@@ -687,7 +740,7 @@
     }).join("");
     $("#view-versions").innerHTML =
       '<div class="section-title"><span class="icon" data-icon="sparkles"></span><h2>Java 版本特性对比（Java 27 主流）</h2></div>' +
-      '<p class="muted">本网站以 <strong>Java 27（2026年9月15日正式版）</strong> 为主流，专为 IntelliJ IDEA 2026.3.1 定制。Java 27 有9个新特性：4个正式版（G1默认GC、抗量子TLS、紧凑对象头、JFR脱敏）对萌新代码零影响，自动生效；4个预览版+1个孵化版萌新先别碰。萌新核心学的还是 var、record、文本块、switch表达式、虚拟线程、Stream、紧凑源文件这些主流写法。</p>' +
+      '<p class="muted">本网站以 <strong>Java 27（2026年9月15日正式版）</strong> 为主流，专为 IntelliJ IDEA 2026.3.1 定制。Java 27 有9个新特性：4个正式版（G1默认GC、抗量子TLS、紧凑对象头、JFR脱敏）对初学者代码零影响，自动生效；4个预览版+1个孵化版初学者先别碰。初学者核心学的还是 var、record、文本块、switch表达式、虚拟线程、Stream、紧凑源文件这些主流写法。</p>' +
       '<div class="table-wrap"><table><thead><tr>' + VERSIONS.cols.map((c) => "<th>" + esc(c) + "</th>").join("") +
       "</tr></thead><tbody>" + rows + "</tbody></table></div>" +
       '<div class="callout callout--tip" style="margin-top:16px"><span class="icon" data-icon="info"></span><div>' +
@@ -701,13 +754,13 @@
     $("#view-about").innerHTML =
       '<div class="section-title"><span class="icon" data-icon="info"></span><h2>关于这个网站</h2></div>' +
       '<div class="card" style="margin-bottom:18px">' +
-        '<h3 style="margin-top:0">这是给“27岁零基础”做的 Java 保姆级外挂：走路java科技大挂</h3>' +
+        '<h3 style="margin-top:0">Java 学习手册：从基础知识到实践应用</h3>' +
         "<p>你不需要任何基础，不需要会英语。这里把 Java 拆成 10 大阶段、" + TOTAL + " 节课，每节都是<strong>每个词都翻译、每行代码都拆解、在IDEA里怎么做、照抄模板、运行结果、避坑清单</strong> + 小测验。专为 <strong>IntelliJ IDEA 2026.3.1 + Java 27主流</strong> 定制。还有：</p>" +
         '<ul>' +
-        "<li><strong>傻瓜式生成器</strong>：用大白话描述你想干嘛（语法乱也没事），自动吐出能跑的 Java，还附大白话解释。</li>" +
+        "<li><strong>自然语言生成器</strong>：用自然语言描述需求，根据关键词生成 Java 示例并查看说明。</li>" +
         "<li><strong>拼句子模板库（代码库）</strong>：打印/判断/循环/数组/类……照抄改数字就能用。</li>" +
         "<li><strong>速查表</strong>：拼句子公式、IDEA快捷键、Java 27写法、英文速记，一查就有。</li>" +
-        "<li><strong>报错翻译器</strong>：把红色报错粘进来，翻译成人话。</li>" +
+        "<li><strong>报错翻译器</strong>：粘贴报错信息，查看原因和修复建议。</li>" +
         "<li><strong>模板生成器</strong>：选模板填数字，自动生成代码。</li>" +
         "<li><strong>浏览器运行器</strong>：直接在网页里跑 Java 传统版（需联网）；紧凑版请在IDEA+JDK27里跑。</li>" +
         "</ul>" +
@@ -724,7 +777,7 @@
         "<li>右上角放大镜可以全局搜索课程、代码、术语。</li>" +
         "<li>代码里的 <code>Scanner</code>（键盘输入）在浏览器运行器里无法交互，请在IDEA里跑。</li>" +
         "<li>遇到看不懂的词，到「速查表」或「报错翻译」页查。</li>" +
-        "<li>IDEA里先学5个外挂：<code>psvm</code>、<code>sout</code>、<code>fori</code>、<code>Ctrl+Space</code>、<code>Alt+Enter</code>。</li>" +
+        "<li>IDEA里先学5个工具：<code>psvm</code>、<code>sout</code>、<code>fori</code>、<code>Ctrl+Space</code>、<code>Alt+Enter</code>。</li>" +
         "<li>紧凑版（<code>void main</code>）只能在IDEA+JDK27跑，网站运行器用传统版。</li>" +
         "</ul></div>";
     Icons.paint($("#view-about"));
@@ -735,7 +788,7 @@
     });
   }
 
-  /* ---------- 傻瓜式 Java 生成器（核心外挂） ---------- */
+  /* ---------- 自然语言代码生成器（核心工具） ---------- */
   function cnToNum(s) {
     const d = { 零: 0, 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 };
     const u = { 十: 10, 百: 100, 千: 1000, 万: 10000 };
@@ -789,9 +842,9 @@
     const ex = GENIUS.examples.map((e) =>
       '<button class="chip-button genius-ex" data-prompt="' + esc(e) + '">' + esc(e) + "</button>").join("");
     $("#view-genius").innerHTML =
-      '<div class="section-title"><span class="icon" data-icon="brain"></span><h2>傻瓜式 Java 生成器</h2></div>' +
+      '<div class="section-title"><span class="icon" data-icon="brain"></span><h2>自然语言代码生成器</h2></div>' +
       '<div class="card" style="margin-bottom:18px">' +
-        '<p class="muted">用<strong>大白话</strong>告诉我你想让电脑干嘛。语法乱七八糟也没事——我只会抓<strong>关键词</strong>和<strong>数字</strong>，自动拼出能直接跑的 Java，并附大白话解释。例如：“打印 1 到 100 里所有的偶数”。</p>' +
+        '<p class="muted">用<strong>自然语言</strong>描述需求。生成器根据<strong>关键词</strong>和<strong>数字</strong>匹配模板，生成 Java 示例并提供说明。例如：“打印 1 到 100 里所有的偶数”。</p>' +
         '<div class="field"><label>你想让电脑做什么？（随便说，越口语越好）</label>' +
           '<textarea id="geniusInput" rows="3" placeholder="例如：打印 1 到 100 里所有的偶数"></textarea></div>' +
         '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px">' +
@@ -820,7 +873,7 @@
         (task.input ? '<br><span style="color:var(--md-sys-color-error)">注意：这个需要键盘输入，网页运行器会卡住，建议在你自己电脑上跑（复制代码即可）。</span>' : "") +
         "</div></div>" +
       codeBlock(code, "java", "生成的 Java（点右上角复制，或“去运行器运行”）") +
-      '<div class="card card--outlined" style="margin-top:14px"><h4 style="margin-top:0"><span class="icon" data-icon="info" style="vertical-align:-3px"></span>这段代码在干嘛（大白话）</h4>' +
+      '<div class="card card--outlined" style="margin-top:14px"><h4 style="margin-top:0"><span class="icon" data-icon="info" style="vertical-align:-3px"></span>代码说明</h4>' +
         '<p class="muted" style="margin:0">' + esc(explain) + "</p></div>" +
       '<div style="display:flex;gap:10px;margin-top:12px"><button class="filled-button" id="geniusRun"><span class="icon" data-icon="play"></span>去运行器运行</button>' +
         '<button class="tonal-button" id="geniusAgain"><span class="icon" data-icon="sparkles"></span>再生成一个</button></div>';
