@@ -464,3 +464,7 @@ textarea { resize: vertical; min-height: 120px; font-family: var(--font-mono); }
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
 }
+
+/* ---------- 上一课/下一课 ---------- */
+.lesson-nav { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 28px; }
+.lesson-nav button { max-width: 100%; }

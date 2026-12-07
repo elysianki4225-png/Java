@@ -100,7 +100,7 @@
   }
   function showView(view) {
     state.view = view;
-    ["home", "learn", "codelib", "cheatsheet", "translator", "generator", "versions", "about"].forEach((v) => {
+    ["home", "learn", "codelib", "cheatsheet", "translator", "generator", "genius", "versions", "about"].forEach((v) => {
       $("#view-" + v).hidden = v !== view;
     });
     setActiveNav(view);
@@ -136,11 +136,13 @@
     $("#view-home").innerHTML =
       '<section class="hero">' +
         '<div><h1>走路java科技大挂</h1>' +
-        '<p>从“什么是编程”到“虚拟线程”，一步一步陪你学完 Java。全程大白话、可复制、能在浏览器里直接跑，覆盖 Java 21 / 25 / 27。</p>' +
+        '<p><strong>专为27岁零基础、IntelliJ IDEA 2026.3.1、Java 27主流</strong>做的保姆级外挂：每个英文词都翻译、每行代码都拆解、拼句子公式+照抄模板，复制到IDEA改改数字就能跑。从“什么是编程”到“虚拟线程”，一步一步陪你学完。</p>' +
         '<div class="hero__cta">' +
-          '<button class="filled-button" data-view="learn"><span class="icon" data-icon="book"></span>开始学习</button>' +
+          '<button class="filled-button" data-view="learn"><span class="icon" data-icon="book"></span>从阶段零开始（保姆开局）</button>' +
           '<button class="tonal-button" data-view="genius"><span class="icon" data-icon="brain"></span>傻瓜式生成代码</button>' +
-        '</div></div>' +
+        '</div>' +
+        '<p style="margin-top:12px;font-size:.85rem;opacity:.9">工具：IntelliJ IDEA 2026.3.1 · JDK：Java 27（2026年9月正式版）· 每天1小时，3-4个月入门</p>' +
+        '</div>' +
         '<div class="hero__art">' + heroArt() + '</div>' +
       '</section>' +
 
@@ -220,8 +222,9 @@
     }).join("");
 
     $("#view-learn").innerHTML =
-      '<div class="section-title"><span class="icon" data-icon="book"></span><h2>课程总览</h2></div>' +
-      '<p class="muted">按顺序一集一集看，每集末尾有小测验。看懂就点“我学会啦”打勾，进度会自动保存。</p>' +
+      '<div class="section-title"><span class="icon" data-icon="book"></span><h2>课程总览（保姆版）</h2></div>' +
+      '<p class="muted">专为27岁零基础 + IntelliJ IDEA 2026.3.1 + Java 27主流定制。按顺序一集一集看：每课都有“每个词什么意思、逐行拆解、在IDEA里怎么做、照抄模板、运行结果、避坑清单”，看完立刻在IDEA里抄一遍跑一遍。看懂就点“我学会啦”打勾，进度自动保存。</p>' +
+      '<div class="callout callout--tip" style="margin-bottom:16px"><span class="icon" data-icon="bulb"></span><div><strong>学习顺序：</strong>先看<strong>阶段零</strong>（IDEA装JDK27、跑通第一行代码），再按阶段一到九顺序看。学完阶段九，你就是Java 27主流玩家了。</div></div>' +
       stagesHtml;
     Icons.paint($("#view-learn"));
   }
@@ -232,6 +235,17 @@
     if (!lesson) return;
     state.stageId = stageId; state.lessonId = lessonId;
     const done = learned.has(lessonId);
+
+    // 上一课 / 下一课（跨阶段）
+    const flat = [];
+    STAGES.forEach((s) => s.lessons.forEach((l) => flat.push({ stageId: s.id, id: l.id, title: l.title })));
+    const idx = flat.findIndex((x) => x.id === lessonId);
+    const prev = idx > 0 ? flat[idx - 1] : null;
+    const next = idx >= 0 && idx < flat.length - 1 ? flat[idx + 1] : null;
+    const navHtml = '<div class="lesson-nav">' +
+      (prev ? '<button class="outlined-button" data-lesson="' + prev.stageId + "::" + prev.id + '"><span class="icon" data-icon="arrowLeft"></span>上一课：' + esc(prev.title) + "</button>" : '<span></span>') +
+      (next ? '<button class="filled-button" data-lesson="' + next.stageId + "::" + next.id + '">下一课：' + esc(next.title) + '<span class="icon" data-icon="chevronRight"></span></button>' : '<span></span>') +
+      "</div>";
 
     const sections = lesson.sections.map(renderSection).join("");
     const quizHtml = (lesson.quiz && lesson.quiz.length)
@@ -247,11 +261,15 @@
         '<span class="tag"><span class="icon" data-icon="clock" style="width:14px;height:14px;vertical-align:-3px"></span> ' + esc(lesson.duration) + "</span>" +
         '<span class="tag">' + esc(stage.title) + "</span></div>" +
         '<p class="muted" style="margin-top:10px">' + esc(lesson.summary) + "</p>" +
-        '<button class="filled-button" data-learn="' + lessonId + '" style="margin-top:6px">' +
-          (done ? '<span class="icon" data-icon="check"></span> 已学会（点取消）' : '<span class="icon" data-icon="school"></span> 我学会啦') +
-        "</button>" +
+        '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px">' +
+          '<button class="filled-button" data-learn="' + lessonId + '">' +
+            (done ? '<span class="icon" data-icon="check"></span> 已学会（点取消）' : '<span class="icon" data-icon="school"></span> 我学会啦') +
+          "</button>" +
+          '<button class="tonal-button" data-run-pg="1"><span class="icon" data-icon="play"></span>在网站运行器跑传统版</button>' +
+        "</div>" +
+        '<div class="callout callout--tip" style="margin-top:14px"><span class="icon" data-icon="bulb"></span><div><strong>在你的 IDEA 2026.3.1 里：</strong>JDK选27、语言级别选27。图快用紧凑版 <code>void main(){ IO.println(...); }</code>，网站运行器用传统版 <code>public class Main</code>。每课末尾有“在IDEA里怎么做”，照着点就行。</div></div>' +
       "</div>" +
-      '<div class="lesson-body">' + sections + "</div>" + quizHtml;
+      '<div class="lesson-body">' + sections + "</div>" + quizHtml + navHtml;
     Icons.paint($("#view-learn"));
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -418,6 +436,10 @@
   const TEMPLATES = {
     hello: { label: "Hello World（打印一句话）", inputs: [], gen: () =>
       'public class Main {\n    public static void main(String[] args) {\n        System.out.println("你好，世界！");\n    }\n}' },
+    compact: { label: "紧凑版Hello（IDEA+JDK27，3行）", inputs: [], gen: () =>
+      'void main() {\n    IO.println("你好，世界！");\n}' },
+    idea27: { label: "Java 27项目第一个文件（紧凑版）", inputs: [], gen: () =>
+      'void main() {\n    IO.println("我的Java 27项目跑起来了！");\n}' },
     forloop: { label: "for 循环（重复 N 次）", inputs: [{ id: "n", label: "重复次数", def: "5" }], gen: (v) =>
       'public class Main {\n    public static void main(String[] args) {\n        int n = ' + (v.n || 5) + ';\n        for (int i = 1; i <= n; i++) {\n            System.out.println("第 " + i + " 次");\n        }\n    }\n}' },
     ifelse: { label: "if 判断（及格/不及格）", inputs: [{ id: "s", label: "分数", def: "75" }], gen: (v) =>
@@ -446,7 +468,7 @@
     const opts = Object.keys(TEMPLATES).map((k) => '<option value="' + k + '">' + esc(TEMPLATES[k].label) + "</option>").join("");
     $("#view-generator").innerHTML =
       '<div class="section-title"><span class="icon" data-icon="template"></span><h2>代码模板生成器</h2></div>' +
-      '<p class="muted">不会写？选一个模板，填几个数字，一键生成可运行的代码。再点“去运行器”就能在浏览器里看到结果。</p>' +
+      '<p class="muted">不会写？选一个模板，填几个数字，一键生成可运行的代码。传统版点“去运行器”在浏览器里跑；紧凑版（void main）请复制到IDEA+JDK27里跑。</p>' +
       '<div class="card" style="margin-bottom:18px">' +
         '<div class="field"><label>选择要生成的模板</label><select id="tplSelect">' + opts + "</select></div>" +
         '<div id="tplInputs" class="grid grid-3"></div>' +
@@ -491,12 +513,12 @@
       return "<tr>" + cells + "</tr>";
     }).join("");
     $("#view-versions").innerHTML =
-      '<div class="section-title"><span class="icon" data-icon="sparkles"></span><h2>Java 版本特性对比</h2></div>' +
-      '<p class="muted">本网站内容以 Java 21（LTS，长期支持）为主线，并覆盖 25 与 27 的新特性。新手直接用 21 或 25 就够了。</p>' +
+      '<div class="section-title"><span class="icon" data-icon="sparkles"></span><h2>Java 版本特性对比（Java 27 主流）</h2></div>' +
+      '<p class="muted">本网站以 <strong>Java 27（2026年9月15日正式版）</strong> 为主流，专为 IntelliJ IDEA 2026.3.1 定制。Java 27 有9个新特性：4个正式版（G1默认GC、抗量子TLS、紧凑对象头、JFR脱敏）对萌新代码零影响，自动生效；4个预览版+1个孵化版萌新先别碰。萌新核心学的还是 var、record、文本块、switch表达式、虚拟线程、Stream、紧凑源文件这些主流写法。</p>' +
       '<div class="table-wrap"><table><thead><tr>' + VERSIONS.cols.map((c) => "<th>" + esc(c) + "</th>").join("") +
       "</tr></thead><tbody>" + rows + "</tbody></table></div>" +
       '<div class="callout callout--tip" style="margin-top:16px"><span class="icon" data-icon="info"></span><div>' +
-      "<strong>怎么选版本？</strong> 学习用 <strong>Java 21</strong> 最稳（长期支持、资料最多）；新项目可考虑 <strong>Java 25</strong>（也是 LTS）；<strong>Java 27</strong> 是最新特性试验田。三者在“现代写法”（var、record、文本块、switch 表达式、虚拟线程）上完全一致，本网站示例均可运行。</div></div>";
+      "<strong>怎么选版本？</strong> 本网站主流是 <strong>Java 27</strong>：IDEA里 Project Structure → SDK选27、语言级别选27（不带Preview）。Java 21/25的写法在27里都能跑，27的新运行时优化自动生效。网站运行器（CheerpJ）用传统版代码，IDEA里可用紧凑版 <code>void main(){ IO.println(...); }</code>。</div></div>";
     Icons.paint($("#view-versions"));
   }
 
@@ -506,15 +528,15 @@
     $("#view-about").innerHTML =
       '<div class="section-title"><span class="icon" data-icon="info"></span><h2>关于这个网站</h2></div>' +
       '<div class="card" style="margin-bottom:18px">' +
-        '<h3 style="margin-top:0">这是给“零基础小白”做的 Java 外挂：走路java科技大挂</h3>' +
-        "<p>你不需要任何基础。这里把 Java 拆成 8 大阶段、" + TOTAL + " 节课，每节都是大白话 + 可复制代码 + 小测验。还有：</p>" +
+        '<h3 style="margin-top:0">这是给“27岁零基础”做的 Java 保姆级外挂：走路java科技大挂</h3>' +
+        "<p>你不需要任何基础，不需要会英语。这里把 Java 拆成 10 大阶段、" + TOTAL + " 节课，每节都是<strong>每个词都翻译、每行代码都拆解、在IDEA里怎么做、照抄模板、运行结果、避坑清单</strong> + 小测验。专为 <strong>IntelliJ IDEA 2026.3.1 + Java 27主流</strong> 定制。还有：</p>" +
         '<ul>' +
         "<li><strong>傻瓜式生成器</strong>：用大白话描述你想干嘛（语法乱也没事），自动吐出能跑的 Java，还附大白话解释。</li>" +
-        "<li><strong>代码库</strong>：复制即用的实战例子。</li>" +
-        "<li><strong>速查表</strong>：写代码忘了怎么写，一查就有。</li>" +
+        "<li><strong>拼句子模板库（代码库）</strong>：打印/判断/循环/数组/类……照抄改数字就能用。</li>" +
+        "<li><strong>速查表</strong>：拼句子公式、IDEA快捷键、Java 27写法、英文速记，一查就有。</li>" +
         "<li><strong>报错翻译器</strong>：把红色报错粘进来，翻译成人话。</li>" +
         "<li><strong>模板生成器</strong>：选模板填数字，自动生成代码。</li>" +
-        "<li><strong>浏览器运行器</strong>：直接在网页里跑 Java（需联网）。</li>" +
+        "<li><strong>浏览器运行器</strong>：直接在网页里跑 Java 传统版（需联网）；紧凑版请在IDEA+JDK27里跑。</li>" +
         "</ul>" +
         "<p>进度会自动存在你这个浏览器里（本地存储），换个设备不会同步，但同一台电脑关掉再打开还在。</p>" +
       "</div>" +
@@ -527,8 +549,10 @@
         "<ul>" +
         "<li>亮色/暗色点右上角图标切换，会记住你的偏好。</li>" +
         "<li>右上角放大镜可以全局搜索课程、代码、术语。</li>" +
-        "<li>代码里的 <code>Scanner</code>（键盘输入）在浏览器运行器里无法交互，先用不需要输入的例子练手。</li>" +
+        "<li>代码里的 <code>Scanner</code>（键盘输入）在浏览器运行器里无法交互，请在IDEA里跑。</li>" +
         "<li>遇到看不懂的词，到「速查表」或「报错翻译」页查。</li>" +
+        "<li>IDEA里先学5个外挂：<code>psvm</code>、<code>sout</code>、<code>fori</code>、<code>Ctrl+Space</code>、<code>Alt+Enter</code>。</li>" +
+        "<li>紧凑版（<code>void main</code>）只能在IDEA+JDK27跑，网站运行器用传统版。</li>" +
         "</ul></div>";
     Icons.paint($("#view-about"));
     $("#resetProgress").addEventListener("click", () => {
@@ -769,7 +793,15 @@
     if (!kw) { box.innerHTML = ""; return; }
     const res = [];
     ALL_LESSONS.forEach((l) => {
-      const hay = (l.title + " " + l.summary + " " + l.level + " " + (l.sections || []).map((s) => s.c || "").join(" ")).toLowerCase();
+      const secText = (l.sections || []).map((s) => {
+        let t = s.c || "";
+        if (s.code) t += " " + s.code;
+        if (s.items) t += " " + s.items.join(" ");
+        if (s.rows) t += " " + s.rows.map((r) => r.join(" ")).join(" ");
+        if (s.head) t += " " + s.head.join(" ");
+        return t;
+      }).join(" ");
+      const hay = (l.title + " " + l.summary + " " + l.level + " " + secText).toLowerCase();
       if (hay.includes(kw)) res.push({ src: "课程", title: l.title, sub: l.stageTitle + " · " + l.level, go: "lesson:" + l.stageId + "::" + l.id });
     });
     CODE_LIB.forEach((c) => c.items.forEach((it) => {
