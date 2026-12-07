@@ -2,6 +2,8 @@
 
 面向零基础学习者的多方向学习网站。点击页面左上角的名称，可以切换**前端、Java、C 语言、Python、Rust、Go、AI 编程**；每个方向的课程、速查、代码库、报错提示和学习进度分别显示。打卡与主题设置为各方向共用；打卡按设备本地日历日期计算。
 
+> **Cloudflare Pages 手动部署：**请下载仓库里的 [Cloudflare-Pages-deploy.zip](./Cloudflare-Pages-deploy.zip?raw=true)，然后将此 ZIP 直接上传到 Pages。不要使用 GitHub 的 **Code → Download ZIP**（那是源码包，不能直接作为部署包）。详细步骤见[部署说明](#cloudflare-pages-部署与图片排查)。
+
 ## 学习方向
 
 - **前端**：7 个阶段、28 课，涵盖网页结构、样式、交互和工程实践；可以在站内前端练习场运行网页代码。
@@ -53,7 +55,8 @@ npm run preview  # 预览构建产物
 桌宠图片已包含在仓库的 `public/pet/` 中，不需要另外从外站下载。Vite 构建时会将它们复制到 **`dist/pet/`**，因此部署时不能只上传 `index.html` 或 `dist/assets/`。
 
 - **连接 Git 仓库构建**：在 Cloudflare Pages 项目构建设置中，将项目根目录设为包含 `package.json` 的目录，构建命令设为 `npm ci && npm run build`，构建输出目录设为 `dist`。设置环境变量 `NODE_VERSION=22.22.3`（或其他符合上方要求的版本），然后重新部署。
-- **手动上传**：在本机先运行 `npm ci` 和 `npm run build`，然后上传整个 `dist/` 的内容；若使用 ZIP，压缩包顶层应直接包含 `index.html`、`assets/` 和 `pet/`，而不是只上传源码 ZIP 或再嵌套一层 `dist/`。在 macOS、Windows 和 Linux 上均要保留目录与文件名大小写。
+- **手动上传（无需本机编译）**：下载仓库根目录的 [Cloudflare-Pages-deploy.zip](./Cloudflare-Pages-deploy.zip?raw=true)。如果链接打开文件页面，请点击 **Download raw file** 下载；在 Cloudflare Pages 的直接上传中将这个 ZIP 拖进去并部署，无需解压。部署完成后如需使用自己的域名，请在 Pages 项目的自定义域名中绑定。这里的 ZIP 是已构建的网站，**不是** GitHub 的 Code → Download ZIP 源码包。
+- **自行构建**：运行 `npm ci` 和 `npm run build` 后，可上传整个 `dist/` 的内容。自行压成 ZIP 时，压缩包顶层应直接包含 `index.html`、`assets/` 和 `pet/`，而不是只上传源码 ZIP 或再嵌套一层 `dist/`。在 macOS、Windows 和 Linux 上均要保留目录与文件名大小写。
 - **检查线上图片**：打开部署站点下的 `pet/characters/reimu.png`（例如站点在根目录时访问 `https://你的域名/pet/characters/reimu.png`）。应直接显示图片；若是 404、返回 HTML、被重定向或被拦截，请检查当前部署版本和上传的构建产物、路由/访问控制以及缓存。子路径部署时应放在对应子路径下。桌宠图片无法加载时页面会显示提示而不是破图，但提示不能代替缺失的资源。
 - 修改配置后触发一次新部署，再刷新网页；如果仍有问题，请提供站点地址、使用 Git 构建还是手动上传，以及浏览器网络面板中图片请求的状态码和 Content-Type。避免分享账号或访问密钥。
 
@@ -66,6 +69,7 @@ npm run preview  # 预览构建产物
 - `assets/js/core/playground.js` 管理练习场界面、沙箱和保存队列；`assets/js/playground/` 分离 IndexedDB 存储、编辑器、项目构建、示例与预览文档。编辑器及转换工具按需加载，离开页面会销毁编辑器和 iframe。不要给预览 iframe 添加 `allow-same-origin` 或移除其内容安全策略；消息必须验证 iframe 来源和运行令牌并作为文本展示。
 - 速查详情按需创建，批量操作分帧且可以取消；主题切换保留 View Transition 与兼容回退。修改时应保持减少动态效果和焦点管理。
 - `npm run check` 包含 ESLint、局部 JavaScript 类型检查、DOM 测试和生产构建；它们不能替代真实浏览器、无障碍及长时间性能测试。
+- **更新仓库中的 Pages 部署包**：修改会影响网站构建产物的文件后，运行 `npm ci`、`npm run build`，再运行 `python3 scripts/package_pages.py`（Windows 可用 `py -3 scripts/package_pages.py`，需安装 Python 3），把更新后的 `Cloudflare-Pages-deploy.zip` 一起提交。CI 在构建后用 `python3 scripts/package_pages.py --check` 核对 ZIP 内全部文件与 `dist/` 是否一致，防止部署包落后于源码。
 
 ## 项目定位与边界
 
