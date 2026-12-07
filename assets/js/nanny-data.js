@@ -1,8 +1,10 @@
+import { CODE_LIB, CHEAT, GLOSSARY, VERSIONS, ERRORS, GENIUS } from "./data.js";
+
 /* =========================================================
    学习手册 · 数据扩充
    代码库 / 速查表 / 术语 / 版本(Java27主流) / 报错 / 自然语言生成
    ========================================================= */
-(function () {
+export function addReferenceData() {
   "use strict";
 
   /* ---------- 代码库扩充：拼句子模板库 + IDEA/Java27 ---------- */
@@ -218,4 +220,4 @@
     "统计 Hello Java 里 a 出现几次",
     "找 3 7 2 9 1 里的最大值"
   );
-})();
+}

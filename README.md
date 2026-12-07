@@ -25,15 +25,19 @@
 3. 卡住了：把报错粘到「报错翻译」，或到「速查表」搜，或用「自然语言生成」大白话描述。
 4. 想动手：用顶部「代码运行器」跑传统版；或用「模板生成器/自然语言生成」生成代码再跑；紧凑版复制到 IDEA 里跑。
 
-## 部署到 GitHub Pages
+## 本地开发与部署
 
-本仓库是**纯静态网站**，无需构建：
+需要 Node.js 22.22.2 及以上的 22.x 版本、24.15.0 及以上的 24.x 版本，或 26 及以上版本（推荐使用最新 Node 22/24 LTS）：
 
-1. 在仓库 **Settings → Pages** 里，Source 选 **Deploy from a branch**，分支选择包含网站内容的部署分支（通常为 `main`），目录选 **/ (root)**，保存。
-2. 等一分钟左右，访问 `https://<你的用户名>.github.io/<仓库名>/` 即可。
-3. 本站已包含 `.nojekyll`，避免 GitHub 的 Jekyll 处理干扰 `assets/` 目录。
+```bash
+npm ci             # 根据锁文件安装依赖
+npm run dev        # 启动本地开发服务器，打开命令行显示的地址
+npm run check      # 代码检查、局部类型检查、自动化测试、生产构建
+npm run build      # 构建静态网站到 dist/
+npm run preview    # 本地预览构建结果
+```
 
-> 本地预览：在项目根目录执行 `python3 -m http.server 8000`，浏览器打开 `http://localhost:8000`。
+构建产物仍是静态文件，不需要后端。Vite 使用相对资源路径，支持 GitHub Pages 项目子目录。仓库提供 GitHub Actions 部署：在 **Settings → Pages → Build and deployment → Source** 选择 **GitHub Actions**；推送到 `main` 后运行检查并部署 `dist/`。不应再选择从仓库根目录部署，否则不会使用构建产物。首次启用或改动 Pages 设置需要仓库管理员操作。
 
 ## 目录结构
 
@@ -48,7 +52,11 @@ assets/js/nanny-new.js      新增阶段（阶段零开局 + 阶段九 Java 27�
 assets/js/nanny-extra.js    42课逐课逐步拆解（逐词/逐行/IDEA/模板/结果/避坑）
 assets/js/nanny-data.js     数据扩充（模板库/速查/术语/版本/报错/生成器）
 assets/js/cheat-detail.js   速查表97条详解（是什么/怎么用/符号拆分/例子/IDEA/结果/避坑）
-assets/js/app.js            交互逻辑（主题、进度、运行器、翻译、生成器）
+assets/js/content.js        内容组装入口，明确扩充顺序
+assets/js/app.js            页面导航与课程、生成器等交互
+assets/js/core/             DOM 工具、转义和高亮、主题、速查、报错翻译、Java 运行器
+vite.config.js              Vite 构建及相对资源路径
+.github/workflows/          自动检查和 GitHub Pages 部署
 tests/ui.test.cjs           DOM 交互与性能相关回归测试
 ```
 
@@ -62,12 +70,9 @@ tests/ui.test.cjs           DOM 交互与性能相关回归测试
 
 ## 给维护者：测试与性能约定
 
-网站本身仍是静态文件，无需构建；运行自动化测试需要 Node.js 18 或更新版本：
+`npm run check` 依次运行 ESLint、TypeScript 的 JavaScript 类型检查、DOM 回归测试和 Vite 生产构建。当前类型检查覆盖 `core/escape.js` 和 `core/syntax.js`，并不是全站类型安全；后续可逐模块加 JSDoc 和扩大 `tsconfig.json` 范围。ESLint 目前重点检查未声明变量和明显逻辑错误，规则可逐步加强。
 
-```bash
-npm ci
-npm test
-```
+内容由 `content.js` 按固定顺序组装：新增阶段、补充逐课详解、扩充参考资料。不要直接从基础 `data.js` 取数据用于页面，以免跳过扩充。每个扩充函数只应由内容入口调用一次。速查模块返回清理函数，离开视图时必须执行以取消分帧任务。外部运行器加载逻辑位于 `core/java-runner.js`；网站数据与界面不依赖它成功加载。
 
 - 亮暗配色变量集中在 `style.css` 开头；`theme-transition.css` 负责从主题按钮位置扩散的 View Transition；不支持时回退为颜色渐变。用户选择“减少动态效果”时不运行动画。
 - 速查详情首次展开才生成；批量展开和搜索的匹配项分帧处理，并可被新操作或离开页面中断。修改速查逻辑时保持这个取消机制。

@@ -1,9 +1,11 @@
+import { STAGES } from "./data.js";
+
 /* =========================================================
    学习手册 · 42课逐课逐步拆解
    每课追加：逐词翻译表 + 逐行拆解 + IDEA怎么做 + 照抄模板 + 运行结果 + 避坑清单
    在 data.js 之后加载，直接往每课 sections 末尾追加。
    ========================================================= */
-(function () {
+export function addLessonDetails() {
   "use strict";
 
   function secs(e) {
@@ -362,4 +364,4 @@
   STAGES.forEach(s => s.lessons.forEach(l => {
     if (EXTRA[l.id]) l.sections.push(...secs(EXTRA[l.id]));
   }));
-})();
+}
