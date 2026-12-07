@@ -12,6 +12,14 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&family=Roboto+Mono:wght@400;500&family=Noto+Sans+SC:wght@300;400;500;700&display=swap" rel="stylesheet" />
 
+  <!-- 尽早恢复主题，避免刷新页面时亮暗闪烁。 -->
+  <script>
+    try {
+      var savedTheme = JSON.parse(localStorage.getItem("java_theme"));
+      document.documentElement.dataset.theme = savedTheme === "dark" || savedTheme === "light"
+        ? savedTheme : (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    } catch (e) {}
+  </script>
   <link rel="stylesheet" href="assets/css/style.css" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%230B6BCB' d='M12 2C8 2 6 4 6 7c0 1 0 2 .4 3L4 18c-.4 2 1 4 3 4h10c2 0 3.4-2 3-4l-2.4-8c.4-1 .4-2 .4-3 0-3-2-5-6-5Z'/%3E%3Ccircle cx='9' cy='9' r='1' fill='white'/%3E%3Ccircle cx='15' cy='9' r='1' fill='white'/%3E%3C/svg%3E" />
 </head>

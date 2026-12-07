@@ -19,6 +19,9 @@
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   };
 
+  const prefersReducedMotion = () => window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const scrollBehavior = () => prefersReducedMotion() ? "auto" : "smooth";
+
   /* ---------- 状态 ---------- */
   let learned = new Set(LS.get("java_learned", []));
   let state = { view: "home", stageId: null, lessonId: null, genTpl: "hello" };
@@ -108,7 +111,7 @@
       $("#view-" + v).hidden = v !== view;
     });
     setActiveNav(view);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo({ top: 0, behavior: scrollBehavior() });
     if (view === "home") renderHome();
     if (view === "learn") renderLearn();
     if (view === "codelib") renderCodelib();
@@ -262,7 +265,7 @@
       "</div>" +
       '<div class="lesson-body">' + sections + "</div>" + quizHtml + navHtml;
     Icons.paint($("#view-learn"));
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo({ top: 0, behavior: scrollBehavior() });
   }
 
   function renderSection(sec) {
@@ -365,12 +368,12 @@
           "<tr><td><code>" + esc(x[0]) + "</code></td><td>" + esc(x[1]) + "</td></tr>").join("");
         const pitfallsHtml = (d.pitfalls || []).map((x) => "<li>" + esc(x) + "</li>").join("");
         return '<div class="cheat-item" data-search="' + esc(searchText) + '">' +
-          '<button class="cheat-head" aria-expanded="false">' +
+          '<button class="cheat-head" aria-expanded="false" aria-controls="cheat-detail-' + gi + '-' + ri + '">' +
             '<code>' + esc(r[0]) + "</code>" +
             '<span class="cheat-short">' + esc(r[1]) + "</span>" +
             '<span class="icon cheat-arrow" data-icon="chevronDown"></span>' +
           "</button>" +
-          '<div class="cheat-detail" hidden>' +
+          '<div class="cheat-detail" id="cheat-detail-' + gi + '-' + ri + '" hidden>' +
             '<div class="cheat-sec"><h4>这是什么</h4><p>' + esc(d.what) + "</p></div>" +
             '<div class="cheat-sec"><h4>怎么用（拼句子公式）</h4><p>' + esc(d.how) + "</p></div>" +
             '<div class="cheat-sec"><h4>符号拆分（每个符号什么意思）</h4><div class="table-wrap"><table><tbody>' + partsHtml + "</tbody></table></div></div>" +
@@ -397,17 +400,45 @@
       '<div id="cheatBody">' + groups + "</div>";
     Icons.paint($("#view-cheatsheet"));
 
-    function setCheatOpen(item, open) {
+    // 单条展开才播放过渡；批量操作和筛选保持即时，避免 97 条同时测量布局。
+    const detailAnimations = new WeakMap();
+    function setCheatOpen(item, open, animated = false) {
       const head = $(".cheat-head", item);
       const detail = $(".cheat-detail", item);
       if (!head || !detail) return;
-      detail.hidden = !open;
+      const shouldAnimate = animated && !prefersReducedMotion() && typeof detail.animate === "function";
+      const previous = detailAnimations.get(detail);
+      const wasHidden = detail.hidden;
+      const fromHeight = shouldAnimate && !wasHidden ? detail.getBoundingClientRect().height : 0;
+      if (previous) { previous.cancel(); detailAnimations.delete(detail); }
       head.setAttribute("aria-expanded", open ? "true" : "false");
       item.classList.toggle("open", open);
+      if (!open && detail.contains(document.activeElement)) head.focus();
+      detail.inert = !open;
+      if (!shouldAnimate) {
+        detail.hidden = !open;
+        detail.style.overflow = "";
+        return;
+      }
+      detail.hidden = false;
+      detail.style.overflow = "hidden";
+      const targetHeight = open ? detail.scrollHeight + 1 : 0;
+      const animation = detail.animate([
+        { height: fromHeight + "px", opacity: open && wasHidden ? 0 : 1 },
+        { height: targetHeight + "px", opacity: open ? 1 : 0 }
+      ], { duration: 280, easing: "cubic-bezier(.2, 0, 0, 1)", fill: "both" });
+      detailAnimations.set(detail, animation);
+      animation.onfinish = () => {
+        if (detailAnimations.get(detail) !== animation) return;
+        detailAnimations.delete(detail);
+        detail.hidden = !open;
+        detail.style.overflow = "";
+        animation.cancel();
+      };
     }
     $$("#cheatBody .cheat-item").forEach((item) => {
       $(".cheat-head", item).addEventListener("click", () => {
-        setCheatOpen(item, $(".cheat-detail", item).hidden);
+        setCheatOpen(item, $(".cheat-head", item).getAttribute("aria-expanded") !== "true", true);
       });
     });
     $("#cheatExpandAll").addEventListener("click", () => $$("#cheatBody .cheat-item").forEach((it) => setCheatOpen(it, true)));
@@ -909,7 +940,7 @@
       if (stageBtn) {
         showView("learn");
         const stage = document.getElementById("stage-" + stageBtn.dataset.stage);
-        if (stage) stage.scrollIntoView({ behavior: "smooth", block: "start" });
+        if (stage) stage.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
         return;
       }
       const viewBtn = t.closest("[data-view]");
