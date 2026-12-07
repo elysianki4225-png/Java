@@ -185,7 +185,7 @@ const stageData = [
       terms: [['类型', '描述值的形状，例如 string 是文字。'], ['类型检查', '运行前检查代码是否符合约定。'], ['编译', '这里指把 TypeScript 转换成浏览器可执行的 JavaScript。']],
       code: 'function greet(name: string): string {\n  return "你好，" + name;\n}\nconsole.log(greet("小林"));',
       lines: ['name: string 指定参数应是文字；括号后的 : string 指定返回值类型。', '函数返回拼接后的文字；最后调用函数并输出结果。'],
-      result: '经 TypeScript 工具转换并运行后，控制台输出“你好，小林”。本站练习场只执行普通 JavaScript。', practice: '在支持 TypeScript 的项目中把参数改成数字，观察编辑器提示。', pitfalls: '类型检查不是运行时校验；来自网络的数据仍需验证。', question: ['浏览器能直接执行带类型标注的 TypeScript 吗？', '通常需要先转换', '任何浏览器都可以直接执行', '需要工具将类型标注移除并转换为 JavaScript。']
+      result: '经 TypeScript 工具转换并运行后，控制台输出“你好，小林”。本站练习场可切换到 TypeScript 模式进行语法转换，但不做类型检查。', practice: '在支持 TypeScript 的项目中把参数改成数字，观察编辑器提示。', pitfalls: '类型检查不是运行时校验；来自网络的数据仍需验证。', question: ['浏览器能直接执行带类型标注的 TypeScript 吗？', '通常需要先转换', '任何浏览器都可以直接执行', '需要工具将类型标注移除并转换为 JavaScript。']
     },
     {
       id: 'react', title: '组件与状态：React 入门', level: '进阶', lang: 'jsx', summary: '理解组件、属性和状态，认识框架项目的运行前提。',

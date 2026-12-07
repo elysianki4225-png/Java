@@ -17,9 +17,32 @@
   "devDependencies": {
     "esbuild": "^0.28.2",
     "eslint": "^10.16.0",
+    "fake-indexeddb": "^6.2.9",
     "globals": "^17.15.0",
     "jsdom": "^31.0.1",
     "typescript": "7.0.2",
     "vite": "8.4.1"
+  },
+  "dependencies": {
+    "@babel/standalone": "^8.1.5",
+    "@codemirror/autocomplete": "^6.20.4",
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/lang-css": "^6.3.1",
+    "@codemirror/lang-html": "^6.4.12",
+    "@codemirror/lang-javascript": "^6.2.5",
+    "@codemirror/lang-json": "^6.0.2",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/lint": "^6.9.8",
+    "@codemirror/search": "^6.7.3",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.2",
+    "@fontsource-variable/noto-sans-sc": "^5.3.2",
+    "@fontsource-variable/roboto-mono": "^5.3.1",
+    "@lezer/highlight": "^1.2.5",
+    "codemirror": "^6.0.2",
+    "esbuild-wasm": "^0.28.2",
+    "idb": "^8.0.4",
+    "parse5": "^8.1.1",
+    "prettier": "^3.10.2"
   }
 }
