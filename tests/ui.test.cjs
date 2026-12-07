@@ -8,8 +8,15 @@ const root = path.join(__dirname, '..');
 const scripts = ['icons.js', 'data.js', 'nanny-new.js', 'nanny-extra.js', 'nanny-data.js', 'cheat-detail.js', 'app.js']
   .map((file) => fs.readFileSync(path.join(root, 'assets/js', file), 'utf8')).join('\n');
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+async function waitUntil(condition, timeout = 3000) {
+  const end = Date.now() + timeout;
+  while (!condition()) {
+    if (Date.now() >= end) throw new Error('等待条件超时');
+    await wait(20);
+  }
+}
 
-async function setup(reducedMotion = false) {
+async function setup(reducedMotion = false, beforeInit = () => {}) {
   const errors = [];
   const virtualConsole = new VirtualConsole();
   virtualConsole.on('jsdomError', (error) => errors.push(error));
@@ -23,7 +30,8 @@ async function setup(reducedMotion = false) {
   window.HTMLElement.prototype.scrollIntoView = () => {};
   let copied;
   Object.defineProperty(window.navigator, 'clipboard', { value: { writeText: async (text) => { copied = text; } } });
-  window.eval(scripts);
+  beforeInit(window);
+  window.eval(scripts + "\nwindow.__cheatMissing = CHEAT.flatMap(g => g.rows).filter(r => !CHEAT_DETAIL[r[0]]).map(r => r[0]); window.__cheatIconMissing = CHEAT.filter(g => !Icons.has(g.icon)).map(g => g.icon);");
   return { dom, window, errors, copied: () => copied, $: (selector) => window.document.querySelector(selector) };
 }
 
@@ -61,7 +69,7 @@ test('批量展开可中断，搜索能展开匹配内容', async () => {
   await wait(80);
   assert.equal(window.document.querySelectorAll('.cheat-head[aria-expanded="true"]').length, 0);
   $('#cheatExpandAll').click();
-  await wait(650);
+  await waitUntil(() => window.document.querySelectorAll('.cheat-head[aria-expanded="true"]').length === 97);
   assert.equal(window.document.querySelectorAll('.cheat-head[aria-expanded="true"]').length, 97);
   $('#cheatCollapseAll').click();
   const search = $('#cheatSearch');
@@ -125,5 +133,94 @@ test('运行器首次使用时加载 CheerpJ，加载失败后可重试', async 
   assert.equal($('#pgStatus').textContent, '运行完成');
   assert.equal(attempts, 2);
   assert.deepEqual(app.errors, []);
+  app.dom.window.close();
+});
+
+
+test('主题扩散支持连续切换，过期回调不会覆盖最新状态', async () => {
+  const calls = [];
+  const app = await setup(false, (window) => {
+    window.document.startViewTransition = (update) => {
+      let finish;
+      const transition = {
+        ready: Promise.resolve(),
+        finished: new Promise((resolve) => { finish = resolve; }),
+        skipTransition() { transition.skipped = true; }
+      };
+      calls.push({ update, transition, finish: () => finish() });
+      return transition;
+    };
+  });
+  const { window, $ } = app;
+  $('#themeToggle').click();
+  $('#themeToggle').click();
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].transition.skipped, true);
+  assert.equal(window.document.documentElement.classList.contains('theme-reveal'), true);
+  assert.ok(parseFloat(window.document.documentElement.style.getPropertyValue('--theme-radius')) > 0);
+  calls[1].update();
+  calls[0].update();
+  assert.equal(window.document.documentElement.dataset.theme, 'light');
+  calls[0].finish();
+  await wait(0);
+  assert.equal(window.document.documentElement.classList.contains('theme-reveal'), true);
+  calls[1].finish();
+  await wait(0);
+  assert.equal(window.document.documentElement.classList.contains('theme-reveal'), false);
+  assert.equal(window.document.documentElement.style.getPropertyValue('--theme-radius'), '');
+  app.dom.window.close();
+});
+
+test('网站名称统一，所有速查条目仍有详情', async () => {
+  const app = await setup();
+  assert.match(app.window.document.title, /Java 学习手册/);
+  assert.doesNotMatch(scripts + fs.readFileSync(path.join(root, 'index.html'), 'utf8'), /27\s*岁|走路java科技大挂|傻瓜|外挂/);
+  assert.deepEqual(Array.from(app.window.__cheatMissing), []);
+  assert.deepEqual(Array.from(app.window.__cheatIconMissing), []);
+  app.dom.window.close();
+});
+
+
+test('扩散 API 不可用时仍可切换主题', async () => {
+  const app = await setup(false, (window) => {
+    window.document.startViewTransition = () => { throw new Error('不可用'); };
+  });
+  app.$('#themeToggle').click();
+  assert.equal(app.window.document.documentElement.dataset.theme, 'dark');
+  assert.ok(app.window.document.documentElement.classList.contains('theme-changing'));
+  assert.ok(!app.window.document.documentElement.classList.contains('theme-reveal'));
+  assert.equal(app.window.document.documentElement.style.getPropertyValue('--theme-radius'), '');
+  assert.deepEqual(app.errors, []);
+  app.dom.window.close();
+});
+
+test('速查详情快速反向操作会取消旧动画并延续当前透明度', async () => {
+  const animations = [];
+  const app = await setup(false, (window) => {
+    const originalStyle = window.getComputedStyle.bind(window);
+    window.getComputedStyle = (element, ...args) => {
+      if (element.classList.contains('cheat-detail')) return { opacity: '0.4' };
+      return originalStyle(element, ...args);
+    };
+    window.HTMLElement.prototype.animate = function (frames, options) {
+      const animation = { target: this, frames, options, canceled: false, cancel() { this.canceled = true; } };
+      animations.push(animation);
+      return animation;
+    };
+  });
+  app.$('#navRail [data-view="cheatsheet"]').click();
+  const head = app.$('.cheat-head');
+  const detail = app.$('.cheat-detail');
+  head.click();
+  const opening = animations.filter((a) => a.target === detail).at(-1);
+  assert.equal(opening.options.duration, 200);
+  head.click();
+  const closing = animations.filter((a) => a.target === detail).at(-1);
+  assert.equal(opening.canceled, true);
+  assert.equal(closing.options.duration, 150);
+  assert.equal(closing.frames[0].opacity, '0.4');
+  closing.onfinish();
+  assert.equal(detail.hidden, true);
+  assert.equal(head.getAttribute('aria-expanded'), 'false');
   app.dom.window.close();
 });

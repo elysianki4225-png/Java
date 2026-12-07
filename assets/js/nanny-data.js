@@ -1,6 +1,6 @@
 /* =========================================================
-   保姆级外挂 · 数据扩充
-   代码库 / 速查表 / 术语 / 版本(Java27主流) / 报错 / 傻瓜生成
+   学习手册 · 数据扩充
+   代码库 / 速查表 / 术语 / 版本(Java27主流) / 报错 / 自然语言生成
    ========================================================= */
 (function () {
   "use strict";
@@ -47,7 +47,7 @@
       ['return 值;', '交回结果'],
       ['; 句号 / { } 盒子 / ( ) 参数', '三大符号']
     ]},
-    { group: 'IDEA 2026.3.1快捷键外挂', icon: 'bolt', rows: [
+    { group: 'IDEA 2026.3.1快捷键工具', icon: 'bolt', rows: [
       ['psvm + Tab', 'main方法整段'],
       ['sout + Tab', '打印一行'],
       ['soutv + Tab', '打印变量值'],
@@ -91,7 +91,7 @@
 
   /* ---------- 术语扩充 ---------- */
   GLOSSARY.push(
-    { zh: 'JDK', en: 'JDK', c: 'Java工具箱：编译+运行，萌新装JDK 27。' },
+    { zh: 'JDK', en: 'JDK', c: 'Java工具箱：编译+运行，初学者装JDK 27。' },
     { zh: 'JRE', en: 'JRE', c: '只运行Java，不开发。' },
     { zh: 'IDE', en: 'IDE', c: '集成开发环境，如IntelliJ IDEA。' },
     { zh: '项目', en: 'Project', c: '代码大本营文件夹，含src。' },
@@ -100,12 +100,12 @@
     { zh: '紧凑源文件', en: 'Compact Source File', c: 'Java 25+不用class的.java，void main()三行跑。' },
     { zh: '实例main', en: 'Instance Main', c: '不用public/static的main，Java 25+。' },
     { zh: 'IO类', en: 'IO', c: 'Java 25+新手打印工具：IO.println。' },
-    { zh: 'Live Template', en: 'Live Template', c: 'IDEA外挂：psvm+Tab出main。' },
+    { zh: 'Live Template', en: 'Live Template', c: 'IDEA工具：psvm+Tab出main。' },
     { zh: '断点', en: 'Breakpoint', c: '跑到这行暂停，调试用。' },
     { zh: '调试', en: 'Debug', c: '单步查bug，Shift+F9。' },
     { zh: '运行配置', en: 'Run Configuration', c: '怎么跑程序的设置。' },
     { zh: '语言级别', en: 'Language Level', c: '用哪个版本的Java语法，选27。' },
-    { zh: '预览功能', en: 'Preview Feature', c: '试验中，要加开关，萌新别开。' },
+    { zh: '预览功能', en: 'Preview Feature', c: '试验中，要加开关，初学者别开。' },
     { zh: '虚拟线程', en: 'Virtual Thread', c: '轻量线程，海量并发，Java 21+。' },
     { zh: '结构化并发', en: 'Structured Concurrency', c: '多任务一起管，Java 27预览版。' },
     { zh: 'Lambda', en: 'Lambda', c: '小函数：n -> n*2。' },
@@ -140,14 +140,14 @@
     ['结构化并发 (533)', '预览', '预览', '预览（第7次）'],
     ['PEM编码 (538)', '无', '预览', '预览（第3次）'],
     ['Vector API (537)', '孵化', '孵化', '孵化（第12次）'],
-    ['萌新项目JDK', '可用', '可用', '最推荐：JDK 27，语言级别27']
+    ['初学者项目JDK', '可用', '可用', '最推荐：JDK 27，语言级别27']
   ];
 
   /* ---------- 报错扩充 ---------- */
   ERRORS.push(
     { name: 'class X is public, should be declared in a file named X.java', keys: ['is public, should be declared in a file named'], human: 'public类名和文件名不一致。比如你写了 public class Main，文件却叫 Hello.java。', fix: '把文件名改成和public类名一样（Main.java），或把类名改成和文件名一样。大小写也要一致。' },
     { name: 'main method not found', keys: ['main method not found', 'could not find or load main class'], human: '找不到main入口。电脑不知道从哪开始跑。', fix: '确认有 public static void main(String[] args)（或紧凑版 void main()），且类名对。IDEA里点绿色三角选Run。' },
-    { name: 'Preview features are not enabled', keys: ['preview features are not enabled', 'enable-preview'], human: '你用了预览功能，但没开开关。', fix: '萌新别用预览功能，把代码改成正式写法；或把语言级别改成27 (Preview)并加--enable-preview（不推荐）。' },
+    { name: 'Preview features are not enabled', keys: ['preview features are not enabled', 'enable-preview'], human: '你用了预览功能，但没开开关。', fix: '初学者别用预览功能，把代码改成正式写法；或把语言级别改成27 (Preview)并加--enable-preview（不推荐）。' },
     { name: 'class file has wrong version / Unsupported major.minor version', keys: ['wrong version', 'unsupported major.minor', 'class file version'], human: 'JDK版本对不上：代码是用高版本编译的，运行却用低版本JDK（或反过来）。', fix: '统一JDK：Project Structure里SDK和语言级别都设成27，Terminal里java -version确认是27。' },
     { name: 'unreported exception', keys: ['unreported exception', 'must be caught or declared'], human: '有个可能出错的操作没处理。常见于文件读写。', fix: 'main后面加 throws Exception，或用try-catch包住。' },
     { name: 'illegal start of expression', keys: ['illegal start of expression'], human: '代码写错位置了：比如大括号没配对，或语句写在了方法外面。', fix: '检查大括号{}是否成对，语句是否在main方法里面。' },
@@ -157,7 +157,7 @@
     { name: 'method cannot be applied / reference is ambiguous', keys: ['cannot be applied', 'reference to', 'is ambiguous'], human: '方法参数对不上，或有多个同名方法分不清。', fix: '检查参数类型和个数，Ctrl+P看方法要什么参数。' }
   );
 
-  /* ---------- 傻瓜生成扩充 ---------- */
+  /* ---------- 自然语言生成扩充 ---------- */
   GENIUS.tasks.push(
     {
       id: "sort", label: "排序", keys: ["排序", "从小到大", "从大到小", "sort", "冒泡"],

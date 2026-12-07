@@ -1,20 +1,20 @@
 /* =========================================================
-   保姆级外挂 · 新增阶段（阶段零 + 阶段九）
-   专为：27岁零基础 + IntelliJ IDEA 2026.3.1 + Java 27 主流
+   学习手册 · 新增阶段（阶段零 + 阶段九）
+   面向零基础学习者，使用 IntelliJ IDEA 2026.3.1 和 Java 27
    本文件在 data.js 之后、app.js 之前加载，直接往 STAGES 里加新阶段。
    ========================================================= */
 (function () {
   "use strict";
 
   const STAGE_ZERO = {
-    id: 's0', title: '阶段零 · 27岁零基础开局（IDEA 2026.3.1 + Java 27）', icon: 'rocket', color: 'primary',
+    id: 's0', title: '阶段零 · 零基础入门（IDEA 2026.3.1 + Java 27）', icon: 'rocket', color: 'primary',
     lessons: [
       {
-        id: 'n0', title: '先说清楚：27岁学Java晚不晚？要学多久？', duration: '8 分钟', level: '保姆级', icon: 'bulb',
-        summary: '不晚。27岁学编程的人多了去了。给你一张真实路线图：每天1小时，3-4个月能自己写小工具。',
+        id: 'n0', title: '开始之前：如何规划 Java 学习', duration: '8 分钟', level: '详细', icon: 'bulb',
+        summary: '了解学习路线，建立适合自己的练习节奏。',
         sections: [
-          { t: 'text', c: '先给你吃定心丸：<strong>27岁开始学 Java 完全不晚</strong>。编程不靠天赋，靠的是“抄 → 改 → 跑 → 报错 → 改”这个循环转得够不够多。你不需要会英语，不需要数学好，不需要记性好——<strong>本网站就是你的外挂</strong>，忘了就查，查不到就用“傻瓜生成”。' },
-          { t: 'text', c: '成人学编程和学生学最大的区别：<strong>你有目标</strong>。比如你想做个记账小工具、批量改文件名、爬个数据、做个小游戏——目标越具体，学得越快。别想着“把 Java 全背下来”，想着“我要做出这个东西，缺什么学什么”。' },
+          { t: 'text', c: '学习编程可以从零开始。通过“阅读示例 → 修改代码 → 运行 → 排查问题”的循环逐步建立理解。遇到不熟悉的术语或语法时，可以使用速查表和代码生成工具辅助学习。' },
+          { t: 'text', c: '制定一个具体目标，例如编写记账工具、批量修改文件名或制作小游戏。学习时可以先完成一个小目标，再根据需要逐步补充知识。' },
           { t: 'table', head: ['阶段', '学什么', '大概多久（每天1小时）', '学完能干嘛'], rows: [
             ['阶段零（本阶段）', 'IDEA怎么用、JDK27怎么装、第一行代码', '1周', '能在IDEA里跑通Hello World'],
             ['阶段一~三', '变量、判断、循环、数组', '1个月', '能写计算器、猜数游戏、九九乘法表'],
@@ -22,22 +22,22 @@
             ['阶段六', '面向对象（类/对象/继承）', '1个月', '能写学生/图书/商品类小项目'],
             ['阶段七~九', '文件、日期、Java27新写法', '3-4周', '能写带文件保存、带界面的小工具']
           ] },
-          { t: 'callout', k: 'tip', c: '学习顺序别乱：<strong>先把阶段零的IDEA装好、第一行代码跑起来</strong>，再按阶段一到九顺序看。每一课都有“在IDEA里怎么做”，照着点就行。卡住了别硬扛，立刻去「报错翻译」或「傻瓜生成」——那就是外挂存在的意义。' },
+          { t: 'callout', k: 'tip', c: '建议<strong>先安装 IDEA 并运行第一行代码</strong>，再按阶段顺序学习。每课都有 IDEA 操作步骤；遇到问题时，可以参考「报错翻译」或「自然语言生成」。' },
           { t: 'steps', items: [
             '今天：只做一件事——把阶段零全部看完，在IDEA里跑通第一行代码',
             '明天起：每天看1-2课，看完立刻在IDEA里把模板抄一遍、改个数字、跑一遍',
             '每学完一课：点“我学会啦”打勾，顺手在首页打个卡',
-            '学完阶段三：去「傻瓜生成」用大白话描述一个你想做的事，让它生成代码，你再改'
+            '学完阶段三：去「自然语言生成」用大白话描述一个你想做的事，让它生成代码，你再改'
           ] },
-          { t: 'callout', k: 'warn', c: '三句大实话：①别熬夜死磕，累了就停，大脑在睡觉时才把知识存好；②别和别人比进度，27岁有工作有生活，能每天学1小时已经很厉害了；③别怕报错，报错是老师，不是敌人——程序员每天都在和报错打交道。' }
+          { t: 'callout', k: 'warn', c: '学习建议：①合理安排时间，累了就休息；②按照自己的节奏练习，不必和别人比较进度；③遇到报错时，先阅读提示，再逐步定位问题。' }
         ],
         quiz: [
-          { q: '27岁零基础学Java，最重要的学习方法是？', opts: ['背语法书', '抄→改→跑→报错→改，循环练', '只看视频不写代码', '等有天赋再学'], ans: 1, ex: '编程是练出来的，不是背出来的。抄模板、改数字、跑起来、看报错、再改——转得越多学得越快。' },
+          { q: '零基础学习 Java，最重要的学习方法是？', opts: ['背语法书', '抄→改→跑→报错→改，循环练', '只看视频不写代码', '等有天赋再学'], ans: 1, ex: '编程是练出来的，不是背出来的。抄模板、改数字、跑起来、看报错、再改——转得越多学得越快。' },
           { q: '每天只有1小时，应该怎么学？', opts: ['跳着学，先学最难的', '按阶段顺序，每天1-2课，学完立刻在IDEA里跑一遍', '只看不写', '一次学完所有'], ans: 1, ex: '按顺序、每天少量、学完立刻动手跑，是成人最稳的节奏。' }
         ]
       },
       {
-        id: 'n1', title: '认识 IntelliJ IDEA 2026.3.1：每个按钮是干嘛的', duration: '12 分钟', level: '保姆级', icon: 'compass',
+        id: 'n1', title: '认识 IntelliJ IDEA 2026.3.1：每个按钮是干嘛的', duration: '12 分钟', level: '详细', icon: 'compass',
         summary: 'IDEA就是你的“厨房”。先认清灶台、锅、菜板在哪，再下厨。',
         sections: [
           { t: 'text', c: '<strong>IntelliJ IDEA</strong>（简称 IDEA）是写 Java 的专业工具，2026.3.1 是你用的版本。它不是“记事本”，它会帮你：<strong>自动提示</strong>（打一半就猜你要写什么）、<strong>标红报错</strong>（写错了立刻红线警告）、<strong>一键运行</strong>（点绿三角就跑）、<strong>一键改名/格式化</strong>。你只需要会用它，不需要会配置它。' },
@@ -86,13 +86,13 @@
             '点 <strong>OK / Apply（应用）</strong> 关掉',
             '去底部 <strong>Terminal（终端）</strong> 输入 <code>java -version</code> 回车，看到 27 就成功了'
           ] },
-          { t: 'callout', k: 'warn', c: '语言级别怎么选？萌新选 <strong>27（不带Preview的那个）</strong> 就行，叫“27 - No new language features”。带 Preview 的是试验功能，要加特殊开关，新手先别碰。以后学到预览功能时再改。' },
+          { t: 'callout', k: 'warn', c: '语言级别怎么选？初学者选 <strong>27（不带Preview的那个）</strong> 就行，叫“27 - No new language features”。带 Preview 的是试验功能，要加特殊开关，新手先别碰。以后学到预览功能时再改。' },
           { t: 'callout', k: 'tip', c: '如果下拉里已经有 27，直接选它，不用再下载。如果下载失败（网慢），可以先用网站的「代码运行器」学，JDK回头再装——别让装工具卡住学习。' },
           { t: 'code', lang: 'bash', code: `# 在IDEA终端验证（底部 Terminal 里输入）\njava -version\njavac -version\n# 两行都显示 27 就对了\n# 如果显示“不是内部或外部命令”，说明IDEA项目JDK没设对，\n# 回到 Project Structure 里把 SDK 选成 27 再试`, cap: '验证JDK 27' }
         ],
         quiz: [
           { q: '在IDEA里下载JDK 27，要去哪个菜单？', opts: ['File → Project Structure → Project → SDK下拉 → Download JDK', '百度搜一下', '记事本里下载', '不用下载'], ans: 0, ex: '路径：Ctrl+Alt+Shift+S → Project → SDK → Download JDK → Version填27。' },
-          { q: 'Language level（语言级别）萌新应该选？', opts: ['8', '17', '27（不带Preview）', '随便选'], ans: 2, ex: '本网站以Java 27为主流，选27（不带Preview）。' }
+          { q: 'Language level（语言级别）初学者应该选？', opts: ['8', '17', '27（不带Preview）', '随便选'], ans: 2, ex: '本网站以Java 27为主流，选27（不带Preview）。' }
         ]
       },
       {
@@ -181,7 +181,7 @@
             '点绿色三角运行，看底部 Run 窗出现“你好，世界！”',
             '或者：去本网站「代码运行器」，把这段代码粘进去点运行（网站只认传统版）'
           ] },
-          { t: 'callout', k: 'tip', c: '萌新记住三件事就够：①类名叫 <code>Main</code>，文件名叫 <code>Main.java</code>，必须一致；②必须有 <code>main</code> 方法当入口；③打印用 <code>System.out.println(...)</code>（或紧凑版的 <code>IO.println(...)</code>）。其它暂时当固定写法照抄。' }
+          { t: 'callout', k: 'tip', c: '初学者记住三件事就够：①类名叫 <code>Main</code>，文件名叫 <code>Main.java</code>，必须一致；②必须有 <code>main</code> 方法当入口；③打印用 <code>System.out.println(...)</code>（或紧凑版的 <code>IO.println(...)</code>）。其它暂时当固定写法照抄。' }
         ],
         quiz: [
           { q: '传统版里，文件名和类名有什么关系？', opts: ['没关系', 'public类名必须和文件名一致（Main类 → Main.java）', '文件名可以中文', '类名可以小写'], ans: 1, ex: 'public class Main 必须放在 Main.java 里，大小写也要一致。' },
@@ -189,10 +189,10 @@
         ]
       },
       {
-        id: 'n6', title: 'Java句子怎么拼：符号大全 + 拼句子公式（外挂核心）', duration: '15 分钟', level: '保姆级', icon: 'doc',
+        id: 'n6', title: 'Java句子怎么拼：符号大全 + 拼句子公式（语法基础）', duration: '15 分钟', level: '详细', icon: 'doc',
         summary: 'Java代码就是“拼句子”。学会符号和公式，你就能自己拼代码了。',
         sections: [
-          { t: 'text', c: '很多萌新卡在“代码怎么连起来”——其实 Java 和说中文一样，有主语、谓语、宾语。先记住：<strong>一行代码 = 一句话，分号 ; 是句号，大括号 { } 是把几句话包成一段，括号 ( ) 是装参数的</strong>。' },
+          { t: 'text', c: '很多初学者卡在“代码怎么连起来”——其实 Java 和说中文一样，有主语、谓语、宾语。先记住：<strong>一行代码 = 一句话，分号 ; 是句号，大括号 { } 是把几句话包成一段，括号 ( ) 是装参数的</strong>。' },
           { t: 'table', head: ['符号', '长什么样', '人话', '例子'], rows: [
             ['分号', ';', '句号，一句话结束', 'int age = 18;'],
             ['等号', '=', '把右边放进左边的盒子', 'age = 18'],
@@ -234,14 +234,14 @@
         ]
       },
       {
-        id: 'n7', title: 'IDEA外挂快捷键：psvm/sout一打就出代码', duration: '12 分钟', level: '保姆级', icon: 'bolt',
+        id: 'n7', title: 'IDEA快捷键：psvm/sout一打就出代码', duration: '12 分钟', level: '详细', icon: 'bolt',
         summary: 'Live Templates是IDEA的“作弊码”。学会10个，你打字速度翻倍。',
         sections: [
-          { t: 'text', c: '<strong>Live Template（实时模板）</strong>是 IDEA 的外挂：打几个字母 + 按 Tab，整段代码自动出来。萌新不用背代码，<strong>记住缩写就行</strong>。' },
+          { t: 'text', c: '<strong>Live Template（实时模板）</strong>是 IDEA 的工具：打几个字母 + 按 Tab，整段代码自动出来。初学者不用背代码，<strong>记住缩写就行</strong>。' },
           { t: 'table', head: ['你打这个', '按Tab后自动变成', '人话'], rows: [
             ['psvm', 'public static void main(...) { }', 'main大门，一打就出'],
             ['sout', 'System.out.println();', '打印一行，光标在括号里'],
-            ['soutv', 'System.out.println("变量=" + 变量);', '打印变量值（调试神器）'],
+            ['soutv', 'System.out.println("变量=" + 变量);', '打印变量值（用于调试）'],
             ['psfi', 'public static final int ...', '常量'],
             ['fori', 'for (int i = 0; i < ...; i++) { }', 'for循环'],
             ['iter', 'for (int x : 数组) { }', '增强for遍历'],
@@ -271,7 +271,7 @@
             ['一键修复', 'Alt+Enter', '⌥+Enter', '红线处按它，IDEA帮你改'],
             ['参数提示', 'Ctrl+P', '⌘+P', '显示方法要传什么参数']]
           },
-          { t: 'callout', k: 'tip', c: '萌新先只学5个：<strong>psvm、sout、fori、Ctrl+Space、Alt+Enter</strong>。Alt+Enter最神：代码红了按它，IDEA会给你几个修复选项，选一个就行，不用自己想。' }
+          { t: 'callout', k: 'tip', c: '初学者先只学5个：<strong>psvm、sout、fori、Ctrl+Space、Alt+Enter</strong>。Alt+Enter最神：代码红了按它，IDEA会给你几个修复选项，选一个就行，不用自己想。' }
         ],
         quiz: [
           { q: '在IDEA里打 psvm 按Tab会出来什么？', opts: ['报错', 'main方法整段', '打印语句', '循环'], ans: 1, ex: 'psvm = main方法模板，打完按Tab自动展开。' },
@@ -279,7 +279,7 @@
         ]
       },
       {
-        id: 'n8', title: '红色波浪线、运行按钮、断点调试：看懂IDEA的信号', duration: '12 分钟', level: '保姆级', icon: 'bug',
+        id: 'n8', title: '红色波浪线、运行按钮、断点调试：看懂IDEA的信号', duration: '12 分钟', level: '详细', icon: 'bug',
         summary: 'IDEA用颜色和符号跟你说话。学会看懂它，报错就不可怕了。',
         sections: [
           { t: 'table', head: ['IDEA的信号', '长什么样', '什么意思', '你该干嘛'], rows: [
@@ -298,7 +298,7 @@
             '没红线了，点<strong>绿色三角</strong>运行',
             '底部 Run 窗看结果：有输出就是成功；有红字就是报错，复制红字去「报错翻译」'
           ] },
-          { t: 'text', c: '断点调试（查bug的神器，萌新先会最简单的）：' },
+          { t: 'text', c: '断点调试（用于排查问题，先学习基本操作）：' },
           { t: 'steps', items: [
             '想看某行代码跑到一半时变量是多少？在那行<strong>左边点一下</strong>，出现红色圆点（断点）',
             '按 <strong>Shift+F9（调试运行）</strong>，程序跑到断点会停住',
@@ -306,7 +306,7 @@
             '按 <strong>F9（继续）</strong> 让它跑完',
             '点底部调试窗的<strong>红色方块（停止）</strong>结束调试'
           ] },
-          { t: 'callout', k: 'tip', c: '萌新调试三板斧：<strong>①红线先修 ②跑起来看输出 ③不对就加 soutv 打印变量</strong>。soutv 会自动打印变量值，哪里不对一眼就看到。断点以后再练，不用一开始就学。' }
+          { t: 'callout', k: 'tip', c: '初学者调试三板斧：<strong>①红线先修 ②跑起来看输出 ③不对就加 soutv 打印变量</strong>。soutv 会自动打印变量值，哪里不对一眼就看到。断点以后再练，不用一开始就学。' }
         ],
         quiz: [
           { q: 'IDEA里单词下面红色波浪线是什么意思？', opts: ['装饰', '这儿写错了', '注释', '变量名'], ans: 1, ex: '红线=错误，跑不了；黄线=能跑但不推荐。' },
@@ -320,11 +320,11 @@
     id: 's9', title: '阶段九 · Java 27 主流全家桶（2026年9月正式版）', icon: 'sparkles', color: 'secondary',
     lessons: [
       {
-        id: 'n9', title: 'Java 27到底新在哪？萌新要不要学？', duration: '10 分钟', level: '保姆级', icon: 'sparkles',
-        summary: 'Java 27有9个新特性，但萌新核心代码没变。先知道有这回事就行。',
+        id: 'n9', title: 'Java 27到底新在哪？初学者要不要学？', duration: '10 分钟', level: '详细', icon: 'sparkles',
+        summary: 'Java 27有9个新特性，但初学者核心代码没变。先知道有这回事就行。',
         sections: [
-          { t: 'text', c: 'Java 27 在 <strong>2026年9月15日</strong> 正式发布（GA），一共9个新特性（JEP）。听起来吓人，但对萌新是好消息：<strong>4个正式版的都是“运行时/安全”优化，你的代码一行都不用改，自动变快变安全</strong>；另外4个是“预览版”（试验中），1个是“孵化版”（更早期），萌新先别碰。' },
-          { t: 'table', head: ['Java 27新特性', '状态', '人话', '萌新要学吗'], rows: [
+          { t: 'text', c: 'Java 27 在 <strong>2026年9月15日</strong> 正式发布（GA），一共9个新特性（JEP）。听起来吓人，但对初学者是好消息：<strong>4个正式版的都是“运行时/安全”优化，你的代码一行都不用改，自动变快变安全</strong>；另外4个是“预览版”（试验中），1个是“孵化版”（更早期），初学者先别碰。' },
+          { t: 'table', head: ['Java 27新特性', '状态', '人话', '初学者要学吗'], rows: [
             ['G1默认垃圾回收 (JEP 523)', '正式版', '电脑自动管内存的方式变了，更省心', '不用学，自动生效'],
             ['抗量子TLS (JEP 527)', '正式版', '上网更安全，防未来量子攻击', '不用学，自动生效'],
             ['紧凑对象头 (JEP 534)', '正式版', '每个对象占内存更少，跑得更快', '不用学，自动生效'],
@@ -335,12 +335,12 @@
             ['PEM编码 (JEP 538)', '预览版（第3次）', '证书密钥读写更方便', '先别学'],
             ['Vector API (JEP 537)', '孵化版（第12次）', '批量计算更快', '先别学']]
           },
-          { t: 'callout', k: 'tip', c: '结论：<strong>萌新学Java 27，学的还是 var、record、文本块、switch表达式、虚拟线程、Stream 这些“主流写法”</strong>（阶段八已讲）。Java 27 的新JEPs是“引擎升级”，你开的还是同一辆车，只是更省油更安全。项目JDK设成27就行。' },
-          { t: 'code', lang: 'bash', code: `# Java 27 正式版（2026-09-15）\n# 4个正式：G1默认GC / 抗量子TLS / 紧凑对象头 / JFR脱敏\n# 4个预览：懒常量 / 原始类型模式 / 结构化并发 / PEM编码\n# 1个孵化：Vector API\n# 萌新：项目JDK=27，语言级别=27，代码照老写法写`, cap: 'Java 27新特性速记' }
+          { t: 'callout', k: 'tip', c: '结论：<strong>初学者学Java 27，学的还是 var、record、文本块、switch表达式、虚拟线程、Stream 这些“主流写法”</strong>（阶段八已讲）。Java 27 的新JEPs是“引擎升级”，你开的还是同一辆车，只是更省油更安全。项目JDK设成27就行。' },
+          { t: 'code', lang: 'bash', code: `# Java 27 正式版（2026-09-15）\n# 4个正式：G1默认GC / 抗量子TLS / 紧凑对象头 / JFR脱敏\n# 4个预览：懒常量 / 原始类型模式 / 结构化并发 / PEM编码\n# 1个孵化：Vector API\n# 初学者：项目JDK=27，语言级别=27，代码照老写法写`, cap: 'Java 27新特性速记' }
         ],
         quiz: [
-          { q: 'Java 27的4个正式版新特性，对萌新代码有什么影响？', opts: ['要重写代码', '不用改代码，自动生效（运行时优化）', '不能用', '要加开关'], ans: 1, ex: '正式版是运行时/安全优化，代码不用改。' },
-          { q: '萌新学Java 27，核心要学的是？', opts: ['9个新JEP全背下来', 'var/record/文本块/switch/虚拟线程/Stream等主流写法', '只学预览功能', '不用学'], ans: 1, ex: '主流写法才是日常要用的，预览功能先别碰。' }
+          { q: 'Java 27的4个正式版新特性，对初学者代码有什么影响？', opts: ['要重写代码', '不用改代码，自动生效（运行时优化）', '不能用', '要加开关'], ans: 1, ex: '正式版是运行时/安全优化，代码不用改。' },
+          { q: '初学者学Java 27，核心要学的是？', opts: ['9个新JEP全背下来', 'var/record/文本块/switch/虚拟线程/Stream等主流写法', '只学预览功能', '不用学'], ans: 1, ex: '主流写法才是日常要用的，预览功能先别碰。' }
         ]
       },
       {
@@ -358,7 +358,7 @@
             ['适合', 'IDEA里快速练手', '学面向对象、网站运行器'],
             ['网站运行器能跑吗', '可能不行（CheerpJ版本旧）', '能跑']]
           },
-          { t: 'callout', k: 'warn', c: '萌新策略：<strong>IDEA里用紧凑版（短、快），网站运行器用传统版（兼容）</strong>。两种都要会，切换时把 <code>IO.println</code> 换成 <code>System.out.println</code>，把外层 class 拿掉/加上就行。' }
+          { t: 'callout', k: 'warn', c: '初学者策略：<strong>IDEA里用紧凑版（短、快），网站运行器用传统版（兼容）</strong>。两种都要会，切换时把 <code>IO.println</code> 换成 <code>System.out.println</code>，把外层 class 拿掉/加上就行。' }
         ],
         quiz: [
           { q: '紧凑版和传统版，打印语句分别是什么？', opts: ['都是System.out.println', '紧凑版IO.println，传统版System.out.println', '都是IO.println', '随便写'], ans: 1, ex: '紧凑版用IO.println，传统版用System.out.println。' },
@@ -384,14 +384,14 @@
         id: 'n12', title: '虚拟线程 + 结构化并发：Java 27并发主流', duration: '10 分钟', level: '现代级', icon: 'bolt',
         summary: '虚拟线程是正式版（好用），结构化并发是预览版（先知道就行）。',
         sections: [
-          { t: 'text', c: '<strong>虚拟线程（Virtual Threads）</strong>是 Java 21 转正、Java 27 继续用的大招：开10万个线程也不卡。萌新用法就一行：' },
+          { t: 'text', c: '<strong>虚拟线程（Virtual Threads）</strong>是 Java 21 转正、Java 27 继续用的大招：开10万个线程也不卡。初学者用法就一行：' },
           { t: 'code', lang: 'java', code: `void main() throws Exception {\n    try (var executor = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {\n        for (int i = 0; i < 5; i++) {\n            int id = i;\n            executor.submit(() -> {\n                IO.println("任务" + id + "在跑");\n                return null;\n            });\n        }\n    }  // 自动等所有任务跑完\n}`, cap: '虚拟线程（Java 21+正式版）' },
-          { t: 'text', c: '<strong>结构化并发（Structured Concurrency）</strong>在 Java 27 是第7次预览（JEP 533），要加 <code>--enable-preview</code> 开关才能用，API还在变。萌新先知道“有这回事，以后会转正”，<strong>现在用虚拟线程就够了</strong>，别去折腾预览版。' },
-          { t: 'callout', k: 'warn', c: '预览功能在IDEA里要把语言级别改成“27 (Preview)”，运行时也要加开关。萌新保持“27（不带Preview）”，别开预览，免得代码以后改版跑不了。' }
+          { t: 'text', c: '<strong>结构化并发（Structured Concurrency）</strong>在 Java 27 是第7次预览（JEP 533），要加 <code>--enable-preview</code> 开关才能用，API还在变。初学者先知道“有这回事，以后会转正”，<strong>现在用虚拟线程就够了</strong>，别去折腾预览版。' },
+          { t: 'callout', k: 'warn', c: '预览功能在IDEA里要把语言级别改成“27 (Preview)”，运行时也要加开关。初学者保持“27（不带Preview）”，别开预览，免得代码以后改版跑不了。' }
         ],
         quiz: [
           { q: '虚拟线程最大的好处是？', opts: ['算得快', '极轻量，能开海量并发', '替代循环', '只能玩游戏'], ans: 1, ex: '虚拟线程开销极小，可开海量并发。' },
-          { q: '结构化并发在Java 27是什么状态？', opts: ['正式版', '预览版（第7次），萌新先别用', '已删除', '孵化版'], ans: 1, ex: '预览版，要加--enable-preview，API还在变。' }
+          { q: '结构化并发在Java 27是什么状态？', opts: ['正式版', '预览版（第7次），初学者先别用', '已删除', '孵化版'], ans: 1, ex: '预览版，要加--enable-preview，API还在变。' }
         ]
       },
       {
@@ -430,7 +430,7 @@
           { t: 'callout', k: 'tip', c: '设置完就别再改了。以后每个练习都在这个项目里建新文件，JDK27、语言级别27，一路用到学完。' }
         ],
         quiz: [
-          { q: 'Java 27主流项目，Language level选什么？', opts: ['8', '17', '27（不带Preview）', 'Preview'], ans: 2, ex: '选27（不带Preview），预览功能萌新别开。' },
+          { q: 'Java 27主流项目，Language level选什么？', opts: ['8', '17', '27（不带Preview）', 'Preview'], ans: 2, ex: '选27（不带Preview），预览功能初学者别开。' },
           { q: '设置完怎么确认JDK是27？', opts: ['猜的', '底部Terminal输入java -version看显示', '重启电脑', '看文件名'], ans: 1, ex: 'java -version显示27就对了。' }
         ]
       }

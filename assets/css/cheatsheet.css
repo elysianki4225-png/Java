@@ -1,0 +1,35 @@
+/* 速查表：保持清晰的行列结构，展开时以阅读为主。 */
+.cheat-page-title { margin-top: 0; }
+.cheat-page-title + p { max-width: 68ch; line-height: 1.75; }
+.cheat-toolbar { align-items: center; gap: 10px; margin: 22px 0 28px; }
+.cheat-toolbar input[type="search"] { flex: 1 1 300px; max-width: 520px; }
+.cheat-toolbar .chip-button { background: var(--md-sys-color-surface); }
+.cheat-group { margin-bottom: 32px; }
+.cheat-group .section-title { margin: 0 0 14px; }
+.cheat-group .section-title h2 { font-size: 1.08rem; }
+.cheat-group .section-title .icon { width: 21px; height: 21px; }
+.cheat-group .tag { padding: 3px 9px; }
+.cheat-list { gap: 8px; }
+.cheat-item { border-radius: 12px; box-shadow: 0 2px 10px rgba(32, 45, 78, .035); }
+.cheat-item.open { border-color: var(--md-sys-color-primary); }
+.cheat-head { display: grid; grid-template-columns: minmax(0, 40%) minmax(0, 1fr) 28px; gap: 16px; padding: 16px 18px; min-height: 66px; }
+.cheat-head code { min-width: 0; color: var(--md-sys-color-on-surface); font-weight: 500; overflow-wrap: anywhere; }
+.cheat-short { line-height: 1.55; }
+.cheat-arrow { width: 28px; height: 28px; padding: 5px; border-radius: 8px; }
+.cheat-item.open .cheat-arrow { background: var(--md-sys-color-primary-container); }
+.cheat-detail { padding: 4px clamp(18px, 3vw, 28px) 26px; }
+.cheat-sec { margin-top: 24px; }
+.cheat-sec h4 { margin-bottom: 10px; font-size: .9rem; }
+.cheat-sec p, .cheat-sec li { line-height: 1.85; }
+.cheat-sec .table-wrap { background: var(--md-sys-color-surface); }
+@media (hover: hover) and (pointer: fine) {
+  .cheat-item:not(.open):hover { border-color: color-mix(in srgb, var(--md-sys-color-primary) 35%, var(--md-sys-color-outline-variant)); }
+  .cheat-head:hover .cheat-arrow { background: var(--md-sys-color-surface-container-high); }
+}
+@media (max-width: 600px) {
+  .cheat-toolbar input[type="search"] { flex-basis: 100%; max-width: none; }
+  .cheat-head { grid-template-columns: minmax(0, 1fr) 28px; gap: 5px 12px; padding: 14px 16px; }
+  .cheat-head code { grid-column: 1; }
+  .cheat-short { grid-column: 1; grid-row: 2; }
+  .cheat-arrow { grid-column: 2; grid-row: 1 / span 2; }
+}
